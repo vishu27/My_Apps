@@ -1,0 +1,11 @@
+client call w/ Acme Logistics -- 12 Dec
+on call: Sara (acct mgr), Raj (eng lead), Acme: Bill + Hannah
+
+bill: dashboards too slow, >10s load on the fleet page. this is their #1 complaint
+raj thinks it's the unindexed shipments query. raj will add the index + caching, aiming for next Wed
+hannah asked about SSO w/ Okta. we said yes it's on roadmap. agreed to pilot SSO with acme in Q1
+pricing for extra seats -- bill wants a discount for 200+ seats. sara to send a revised quote by Monday
+someone should write up the incident from last tuesday's outage and share w/ acme
+do they need data residency in the EU?? hannah not sure, will check internally
+we decided to move the QBR to January
+open: who on our side owns the Okta integration?

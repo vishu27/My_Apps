@@ -1,0 +1,17 @@
+{
+  "name": "meeting-notes-extractor",
+  "version": "1.0.0",
+  "description": "Paste messy meeting notes and get key decisions, action items (owner + due date) and open questions, powered by Claude.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}

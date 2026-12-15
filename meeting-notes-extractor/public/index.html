@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Meeting Notes Extractor</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1c2230; --muted: #667085; --line: #e4e7ec;
+    --accent: #2f5bea; --accent-ink: #fff; --high: #c4320a; --med: #b54708; --low: #027a48;
+    --warn-bg: #fff6e5; --err-bg: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  #mode { margin-left: auto; font-size: 13px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.2fr); gap: 20px; padding: 20px 28px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 340px; resize: vertical; font: 14px/1.5 ui-monospace, Consolas, monospace; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+  textarea.drag { outline: 2px dashed var(--accent); }
+  input[type=date], input[type=password] { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: #c0c5d0; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  details { margin-top: 12px; font-size: 14px; }
+  .notice { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+  .notice.err { background: var(--err-bg); color: #8a1c0b; }
+  .notice.warn { background: var(--warn-bg); color: #7a4a00; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  h2 { font-size: 16px; margin: 18px 0 8px; }
+  h2 .count { color: var(--muted); font-weight: 400; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .missing { color: var(--med); font-style: italic; }
+  .pri { font-size: 12px; font-weight: 600; text-transform: uppercase; }
+  .pri.high { color: var(--high); } .pri.medium { color: var(--med); } .pri.low { color: var(--low); }
+  .empty { color: var(--muted); font-style: italic; }
+  pre.md { white-space: pre-wrap; font: 13.5px/1.55 ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0; }
+  .placeholder { color: var(--muted); text-align: center; padding: 70px 20px; }
+  .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart Meeting Notes &amp; Action-Item Extractor</h1>
+  <p>Paste messy notes and get decisions, owners, due dates and open questions.</p>
+  <span id="mode">checking…</span>
+</header>
+
+<main>
+  <section class="panel" aria-label="Input">
+    <label for="notes">Meeting notes or transcript</label>
+    <textarea id="notes" placeholder="Paste raw standup or client-call notes here, or drop a .txt file…"></textarea>
+    <div class="row">
+      <input type="file" id="file" accept=".txt,text/plain" hidden>
+      <button id="upload" type="button">Upload .txt</button>
+      <button id="sample" type="button">Load sample</button>
+      <button id="clear" type="button">Clear</button>
+      <span class="meta" id="chars">0 characters</span>
+    </div>
+    <div class="row">
+      <label for="date" style="margin:0">Meeting date</label>
+      <input type="date" id="date">
+      <span class="meta">Used to resolve “Friday”, “next week”…</span>
+    </div>
+    <details id="keybox">
+      <summary>API key (optional)</summary>
+      <p class="meta">If the server has no <code>ANTHROPIC_API_KEY</code>, paste one here. It is sent only to this local server and kept in this tab’s session storage.</p>
+      <input type="password" id="apikey" placeholder="sk-ant-…" style="width:100%" autocomplete="off">
+    </details>
+    <div class="row">
+      <button class="primary" id="go" type="button">Extract  (Ctrl+Enter)</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Results" aria-live="polite">
+    <div id="out"><div class="placeholder">Results will appear here.</div></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const notesEl = $('notes');
+let result = null;          // last normalised result from the server
+let view = 'summary';       // summary | jira | email | markdown
+
+const SAMPLE = `Weekly sync - Checkout revamp
+Attendees: Priya (PM), Marcus (backend), Lena (design), Tom (QA), client rep Dana
+
+- Dana said the holiday promo goes live Dec 20, hard deadline, can't move.
+- Discussed Stripe vs Adyen again. Agreed: we're going with Stripe for v1, Adyen maybe later.
+- Marcus will finish the payment webhook retries by Thursday. it's blocking QA.
+- Lena to send the updated mobile checkout mocks to Dana before Friday
+- someone needs to update the API docs for the new /orders endpoint
+- Tom: regression suite is flaky on Safari, needs investigation ASAP
+- Do we need 3DS for EU customers in v1?? nobody knew, Dana to check with legal
+- Decision: guest checkout stays enabled.
+- what's the rollback plan if conversion drops? parked for next week
+- Priya will book the go/no-go meeting for Dec 18`;
+
+// ---------- input handling
+function updateCount() { $('chars').textContent = notesEl.value.length.toLocaleString() + ' characters'; }
+notesEl.addEventListener('input', updateCount);
+$('sample').onclick = () => { notesEl.value = SAMPLE; updateCount(); };
+$('clear').onclick = () => { notesEl.value = ''; updateCount(); notesEl.focus(); };
+$('upload').onclick = () => $('file').click();
+$('file').onchange = (e) => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; };
+notesEl.addEventListener('dragover', (e) => { e.preventDefault(); notesEl.classList.add('drag'); });
+notesEl.addEventListener('dragleave', () => notesEl.classList.remove('drag'));
+notesEl.addEventListener('drop', (e) => { e.preventDefault(); notesEl.classList.remove('drag'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') extract(); });
+
+function readFile(f) {
+  if (!/\.txt$/i.test(f.name) && f.type !== 'text/plain') return showError('Only plain-text .txt files are supported.');
+  if (f.size > 1_000_000) return showError('That file is over 1 MB. Split it into smaller parts.');
+  const r = new FileReader();
+  r.onload = () => { notesEl.value = String(r.result).replace(/^﻿/, ''); updateCount(); toast(`Loaded ${f.name}`); };
+  r.onerror = () => showError('Could not read that file.');
+  r.readAsText(f);
+}
+
+$('date').valueAsDate = new Date();
+$('apikey').value = sessionStorage.getItem('apikey') || '';
+$('apikey').oninput = (e) => { sessionStorage.setItem('apikey', e.target.value.trim()); refreshMode(); };
+
+let serverKey = false;
+async function refreshMode() {
+  const ai = serverKey || $('apikey').value.trim();
+  $('mode').textContent = ai ? 'AI mode · Claude' : 'Demo mode · no API key';
+  $('mode').style.color = ai ? 'var(--low)' : 'var(--med)';
+}
+fetch('/api/status').then(r => r.json()).then(s => { serverKey = s.server_key; if (!serverKey) $('keybox').open = true; refreshMode(); })
+  .catch(() => { $('mode').textContent = 'server offline'; });
+
+// ---------- extraction
+async function extract() {
+  const notes = notesEl.value;
+  if (!notes.trim()) return showError('Please paste or upload some meeting notes first.');
+  $('go').disabled = true;
+  $('out').innerHTML = '<div class="placeholder"><div class="spinner"></div>Reading the notes and pulling out decisions, owners and dates…</div>';
+  try {
+    const res = await fetch('/api/extract', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes, meeting_date: $('date').value, api_key: $('apikey').value.trim() })
+    });
+    const data = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
+    if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+    result = sanitize(data.result);
+    result._mode = data.mode; result._ms = data.elapsed_ms; result._model = data.model;
+    render();
+  } catch (err) {
+    showError(err.message);
+  } finally { $('go').disabled = false; }
+}
+$('go').onclick = extract;
+
+// Defensive: the UI must never break on a missing field.
+function sanitize(r = {}) {
+  const arr = (x) => Array.isArray(x) ? x.filter(s => typeof s === 'string' && s.trim()) : [];
+  return {
+    meeting_title: r.meeting_title || 'Meeting summary',
+    summary: r.summary || '',
+    key_decisions: arr(r.key_decisions),
+    open_questions: arr(r.open_questions),
+    action_items: (Array.isArray(r.action_items) ? r.action_items : []).filter(a => a && a.task).map(a => ({
+      task: String(a.task), owner: a.owner || 'Unassigned', due_date: a.due_date || 'Not specified',
+      priority: ['high', 'medium', 'low'].includes(a.priority) ? a.priority : 'medium'
+    }))
+  };
+}
+
+// ---------- formatters (bonus: tone & audience toggle)
+const isMissing = (v) => v === 'Unassigned' || v === 'Not specified';
+function toMarkdown(r) {
+  const L = [`# ${r.meeting_title}`];
+  if (r.summary) L.push('', r.summary);
+  L.push('', '## Key Decisions', ...(r.key_decisions.length ? r.key_decisions.map(d => `- ${d}`) : ['_None recorded._']));
+  L.push('', '## Action Items');
+  if (r.action_items.length) {
+    L.push('| # | Task | Owner | Due | Priority |', '|---|------|-------|-----|----------|');
+    r.action_items.forEach((a, i) => L.push(`| ${i + 1} | ${a.task.replace(/\|/g, '\\|')} | ${a.owner} | ${a.due_date} | ${a.priority} |`));
+  } else L.push('_None recorded._');
+  L.push('', '## Open Questions', ...(r.open_questions.length ? r.open_questions.map(q => `- ${q}`) : ['_None recorded._']));
+  return L.join('\n');
+}
+function toJira(r) {
+  const L = [`## [Follow-ups] ${r.meeting_title}`, '', '### Context', r.summary || '—', ''];
+  if (r.key_decisions.length) L.push('### Technical decisions (do not re-litigate)', ...r.key_decisions.map(d => `- ${d}`), '');
+  L.push('### Sub-tasks');
+  const order = { high: 0, medium: 1, low: 2 };
+  [...r.action_items].sort((a, b) => order[a.priority] - order[b.priority]).forEach(a =>
+    L.push(`- [ ] **[${a.priority.toUpperCase()}]** ${a.task}  \n  Assignee: ${a.owner === 'Unassigned' ? '⚠ UNASSIGNED' : '@' + a.owner} · Due: ${a.due_date}`));
+  if (!r.action_items.length) L.push('_No sub-tasks._');
+  L.push('', '### Acceptance criteria', '- [ ] All sub-tasks above closed or re-planned', '- [ ] Unassigned items have an owner');
+  if (r.open_questions.length) L.push('', '### Blockers / open questions', ...r.open_questions.map(q => `- ❓ ${q}`));
+  return L.join('\n');
+}
+function toEmail(r) {
+  const high = r.action_items.filter(a => a.priority === 'high');
+  const gaps = r.action_items.filter(a => isMissing(a.owner) || isMissing(a.due_date)).length;
+  const L = [`**Subject:** Update: ${r.meeting_title}`, '', 'Hi all,', '', r.summary || 'Quick summary of where we landed.', ''];
+  if (r.key_decisions.length) L.push('**What we decided**', ...r.key_decisions.map(d => `- ${d}`), '');
+  L.push(`**Next steps** (${r.action_items.length} actions${high.length ? `, ${high.length} high priority` : ''})`);
+  (high.length ? high : r.action_items.slice(0, 5)).forEach(a => L.push(`- ${a.task} (${a.owner}, ${a.due_date})`));
+  if (!high.length && r.action_items.length > 5) L.push(`- …and ${r.action_items.length - 5} more`);
+  if (gaps) L.push('', `_Note: ${gaps} action item(s) still need an owner or a date._`);
+  if (r.open_questions.length) L.push('', '**Decisions needed from you**', ...r.open_questions.map(q => `- ${q}`));
+  L.push('', 'Best regards');
+  return L.join('\n');
+}
+const FORMATS = { summary: toMarkdown, markdown: toMarkdown, jira: toJira, email: toEmail };
+
+// ---------- rendering
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function list(items) { return items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="empty">None recorded.</p>'; }
+function cell(v) { return isMissing(v) ? `<span class="missing">${esc(v)}</span>` : esc(v); }
+
+function render() {
+  const r = result; if (!r) return;
+  const views = [['summary', 'Structured'], ['jira', 'Engineering · Jira'], ['email', 'Executive · Email'], ['markdown', 'Raw Markdown']];
+  let html = `<div class="toolbar"><div class="seg" role="group" aria-label="Output format">${views.map(([k, l]) => `<button type="button" data-view="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>
+    <button class="primary" id="copy" type="button">Copy as Markdown</button>
+    <button id="dl" type="button">Download .md</button></div>`;
+  if (r._mode === 'demo') html += '<div class="notice warn">Demo mode: keyword heuristics, not AI. Add an API key for real extraction.</div>';
+  if (view === 'summary') {
+    const gaps = r.action_items.filter(a => isMissing(a.owner) || isMissing(a.due_date)).length;
+    html += `<h2 style="margin-top:0">${esc(r.meeting_title)}</h2>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
+      <h2>Key Decisions <span class="count">(${r.key_decisions.length})</span></h2>${list(r.key_decisions)}
+      <h2>Action Items <span class="count">(${r.action_items.length}${gaps ? ` · ${gaps} missing owner/date` : ''})</span></h2>
+      ${r.action_items.length ? `<table><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Priority</th></tr></thead><tbody>
+        ${r.action_items.map(a => `<tr><td>${esc(a.task)}</td><td>${cell(a.owner)}</td><td>${cell(a.due_date)}</td><td><span class="pri ${a.priority}">${a.priority}</span></td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty">None recorded.</p>'}
+      <h2>Open Questions <span class="count">(${r.open_questions.length})</span></h2>${list(r.open_questions)}`;
+  } else {
+    html += `<pre class="md">${esc(FORMATS[view](r))}</pre>`;
+  }
+  html += `<p class="meta" style="margin-top:16px">${esc(r._model || '')} · ${((r._ms || 0) / 1000).toFixed(1)} s</p>`;
+  $('out').innerHTML = html;
+  $('out').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
+  $('copy').onclick = copyMarkdown;
+  $('dl').onclick = () => {
+    const blob = new Blob([FORMATS[view](r)], { type: 'text/markdown' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `meeting-${view}.md` });
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+}
+
+async function copyMarkdown() {
+  const text = FORMATS[view](result);
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  toast('Copied as Markdown');
+}
+
+// Show the error above the previous result (if any) so earlier work isn't lost.
+function showError(msg) {
+  if (result) render(); else $('out').innerHTML = '';
+  $('out').insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(msg)}</div>`);
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1600); }
+</script>
+</body>
+</html>
