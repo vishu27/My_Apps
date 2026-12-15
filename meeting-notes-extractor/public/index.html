@@ -6,77 +6,235 @@
 <title>Smart Meeting Notes Extractor</title>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --ink: #1c2230; --muted: #667085; --line: #e4e7ec;
-    --accent: #2f5bea; --accent-ink: #fff; --high: #c4320a; --med: #b54708; --low: #027a48;
-    --warn-bg: #fff6e5; --err-bg: #fdecea;
+    --bg: #f4f3fb; --panel: #ffffff; --ink: #1b1938; --muted: #6b6a85; --line: #e7e5f3;
+    --violet: #6d4aff; --pink: #e8488a; --amber: #f59e0b; --teal: #0ea5a4;
+    --grad: linear-gradient(120deg, #6d4aff 0%, #b14bf4 50%, #e8488a 100%);
+    --high: #c2185b; --high-bg: #fde7f0; --med: #a15c00; --med-bg: #fff3dc; --low: #0b7a5c; --low-bg: #dcf7ee;
+    --decide: #0ea5a4; --act: #6d4aff; --ask: #f59e0b;
+    --shadow: 0 1px 2px rgba(27,25,56,.04), 0 8px 28px rgba(55,40,140,.08);
+    --radius: 18px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 20px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  header h1 { font-size: 19px; margin: 0; }
-  header p { margin: 0; color: var(--muted); font-size: 14px; }
-  #mode { margin-left: auto; font-size: 13px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  main { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.2fr); gap: 20px; padding: 20px 28px; max-width: 1400px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
-  label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 6px; }
-  textarea { width: 100%; min-height: 340px; resize: vertical; font: 14px/1.5 ui-monospace, Consolas, monospace; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-  textarea.drag { outline: 2px dashed var(--accent); }
-  input[type=date], input[type=password] { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); min-height: 100vh;
+    font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 100% 0%, rgba(232,72,138,.10), transparent 60%),
+      radial-gradient(800px 500px at 0% 30%, rgba(109,74,255,.10), transparent 60%),
+      var(--bg);
+  }
+
+  /* ---------- hero */
+  header {
+    position: relative; overflow: hidden; color: #fff;
+    background: radial-gradient(600px 300px at 85% -10%, rgba(255,255,255,.18), transparent 70%), #17133a;
+    padding: 34px 32px 82px;
+  }
+  header::before { /* soft glow blobs */
+    content: ""; position: absolute; inset: -40% -10% auto auto; width: 620px; height: 620px; border-radius: 50%;
+    background: var(--grad); filter: blur(90px); opacity: .45; pointer-events: none;
+  }
+  header::after { /* dotted grid */
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+    background-image: radial-gradient(rgba(255,255,255,.35) 1px, transparent 1px); background-size: 22px 22px;
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+  }
+  .hero { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .brand { display: flex; gap: 16px; align-items: center; }
+  .logo {
+    width: 52px; height: 52px; border-radius: 15px; background: var(--grad); display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(177,75,244,.45); flex: none;
+  }
+  .logo svg { width: 28px; height: 28px; }
+  header h1 { font: 700 26px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; letter-spacing: -.01em; }
+  header h1 .hl { background: linear-gradient(90deg, #c9b8ff, #ffb3d1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin: 4px 0 0; color: #c8c4e8; font-size: 15px; }
+  .steps { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .steps span { font-size: 12.5px; color: #e4e0ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); padding: 4px 11px; border-radius: 99px; backdrop-filter: blur(6px); }
+  .steps b { color: #fff; margin-right: 4px; }
+  #mode {
+    margin-left: auto; font-size: 13px; font-weight: 600; padding: 7px 14px 7px 12px; border-radius: 99px;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; display: inline-flex; gap: 8px; align-items: center;
+    backdrop-filter: blur(8px);
+  }
+  #mode .dot { width: 9px; height: 9px; border-radius: 50%; background: #a5a3c0; }
+  #mode.ai .dot { background: #34d399; box-shadow: 0 0 0 0 rgba(52,211,153,.7); animation: pulse 2s infinite; }
+  #mode.demo .dot { background: var(--amber); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+
+  /* ---------- layout */
+  main {
+    position: relative; z-index: 2; display: grid; grid-template-columns: minmax(330px, 1fr) minmax(380px, 1.25fr);
+    gap: 22px; padding: 0 32px 40px; max-width: 1400px; margin: -52px auto 0;
+  }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } header { padding-bottom: 72px; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+  .panel-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin: 0 0 14px; }
+  .num { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: #fff; background: var(--grad); flex: none; }
+
+  label { font-weight: 600; font-size: 13px; display: block; }
+  textarea {
+    width: 100%; min-height: 350px; resize: vertical; padding: 16px 16px 16px 18px; border-radius: 12px;
+    font: 14px/1.6 "Cascadia Mono", ui-monospace, Consolas, monospace; color: var(--ink);
+    border: 1.5px solid var(--line); background: #fbfaff; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea:focus { outline: none; border-color: #b8a8ff; box-shadow: 0 0 0 4px rgba(109,74,255,.12); background: #fff; }
+  textarea.drag { border-color: var(--violet); border-style: dashed; background: #f3efff; }
+  input[type=date], input[type=password] {
+    padding: 8px 11px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: #fbfaff; color: var(--ink);
+  }
+  input:focus { outline: none; border-color: #b8a8ff; box-shadow: 0 0 0 4px rgba(109,74,255,.12); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
   .meta { color: var(--muted); font-size: 13px; }
-  button { font: inherit; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
-  button:hover { border-color: #c0c5d0; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-  button:disabled { opacity: .55; cursor: default; }
-  details { margin-top: 12px; font-size: 14px; }
-  .notice { padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
-  .notice.err { background: var(--err-bg); color: #8a1c0b; }
-  .notice.warn { background: var(--warn-bg); color: #7a4a00; }
-  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
-  .seg button:last-child { border-right: 0; }
-  .seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
-  h2 { font-size: 16px; margin: 18px 0 8px; }
-  h2 .count { color: var(--muted); font-weight: 400; }
-  ul { margin: 0; padding-left: 20px; }
-  li { margin: 3px 0; }
+  #chars { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  button {
+    font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: #fff; color: var(--ink); cursor: pointer; transition: transform .12s, border-color .15s, background .15s, box-shadow .15s;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  button:hover { border-color: #c9bfff; background: #faf8ff; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 3px solid rgba(109,74,255,.35); outline-offset: 2px; }
+  button svg { width: 16px; height: 16px; flex: none; }
+  button.primary {
+    background: var(--grad); background-size: 160% 100%; color: #fff; border: 0; font-weight: 650;
+    box-shadow: 0 8px 22px rgba(177,75,244,.35); padding: 9px 16px;
+  }
+  button.primary:hover { background-position: 100% 0; box-shadow: 0 10px 28px rgba(177,75,244,.45); }
+  button.big { width: 100%; justify-content: center; font-size: 16px; padding: 14px 18px; border-radius: 13px; }
+  button.big kbd { font: 12px/1 inherit; background: rgba(255,255,255,.2); padding: 4px 7px; border-radius: 6px; margin-left: 6px; font-weight: 500; }
+  button:disabled { opacity: .6; cursor: default; transform: none; }
+
+  details { margin-top: 14px; font-size: 14px; border: 1.5px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
+  details[open] { background: #fbfaff; }
+  summary { cursor: pointer; font-weight: 600; color: var(--violet); }
+  details p { margin: 8px 0; }
+
+  /* ---------- results */
+  .notice { padding: 11px 14px; border-radius: 12px; margin-bottom: 14px; font-size: 14px; display: flex; gap: 9px; align-items: flex-start; }
+  .notice.err { background: #fdecef; color: #8f1239; border: 1px solid #f9c6d3; }
+  .notice.warn { background: #fff6e1; color: #7a4a00; border: 1px solid #fbe0a6; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+  .toolbar .spacer { flex: 1; }
+  .seg { display: inline-flex; background: #f1effa; border-radius: 12px; padding: 4px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 9px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .seg button:hover { background: rgba(255,255,255,.7); color: var(--ink); }
+  .seg button[aria-pressed=true] { background: #fff; color: var(--violet); box-shadow: 0 2px 8px rgba(55,40,140,.12); }
+
+  .title-block h2 { font: 700 22px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0 0 6px; letter-spacing: -.01em; }
+  .title-block p { margin: 0; color: #45436a; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0 6px; }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { border-radius: 14px; padding: 12px 14px; background: #f7f6fd; border: 1px solid var(--line); }
+  .stat b { display: block; font: 700 26px/1.1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  .stat span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .stat.d b { color: var(--decide); } .stat.a b { color: var(--act); } .stat.q b { color: var(--ask); } .stat.g b { color: var(--high); }
+
+  .section { margin-top: 22px; }
+  .section h3 { display: flex; align-items: center; gap: 10px; font-size: 15.5px; margin: 0 0 10px; }
+  .section h3 .count { color: var(--muted); font-weight: 500; font-size: 13.5px; }
+  .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .ico svg { width: 17px; height: 17px; }
+  .ico.d { background: #dcf5f4; color: var(--decide); } .ico.a { background: #ece7ff; color: var(--act); } .ico.q { background: #fff1d6; color: var(--ask); }
+
+  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .items li { padding: 10px 14px; border-radius: 12px; background: #fafafe; border: 1px solid var(--line); border-left: 4px solid var(--c); }
+  .items.d li { --c: var(--decide); } .items.q li { --c: var(--ask); }
+
+  .tbl-wrap { border: 1px solid var(--line); border-radius: 14px; overflow: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
-  .missing { color: var(--med); font-style: italic; }
-  .pri { font-size: 12px; font-weight: 600; text-transform: uppercase; }
-  .pri.high { color: var(--high); } .pri.medium { color: var(--med); } .pri.low { color: var(--low); }
-  .empty { color: var(--muted); font-style: italic; }
-  pre.md { white-space: pre-wrap; font: 13.5px/1.55 ui-monospace, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0; }
-  .placeholder { color: var(--muted); text-align: center; padding: 70px 20px; }
-  .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 0 auto 12px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background .12s; }
+  tbody tr:hover { background: #faf8ff; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #f7f6fd; font-weight: 700; }
+  .who { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+  .missing { color: var(--med); font-style: italic; white-space: nowrap; }
+  .missing::before { content: "⚠ "; font-style: normal; }
+  .due { white-space: nowrap; }
+  .pri { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+  .pri.high { color: var(--high); background: var(--high-bg); } .pri.medium { color: var(--med); background: var(--med-bg); } .pri.low { color: var(--low); background: var(--low-bg); }
+  .empty { color: var(--muted); font-style: italic; margin: 0; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 12px; }
+
+  pre.md {
+    white-space: pre-wrap; font: 13.5px/1.6 "Cascadia Mono", ui-monospace, Consolas, monospace; margin: 0;
+    background: #17133a; color: #e7e4ff; border-radius: 14px; padding: 18px 20px; max-height: 70vh; overflow: auto;
+  }
+  .foot { margin-top: 18px; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12.5px; }
+  .chip { background: #f1effa; border-radius: 99px; padding: 3px 10px; }
+
+  /* ---------- empty + loading states */
+  .placeholder { text-align: center; padding: 56px 20px; color: var(--muted); }
+  .placeholder h3 { color: var(--ink); margin: 18px 0 6px; font-size: 17px; }
+  .placeholder p { margin: 0 auto; max-width: 360px; }
+  .ghosts { display: grid; gap: 10px; max-width: 360px; margin: 0 auto; }
+  .ghost { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #fafafe; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .ghost i { width: 22px; height: 22px; border-radius: 7px; flex: none; }
+  .ghost u { height: 8px; border-radius: 99px; background: #ecebf5; text-decoration: none; }
+  .loading .ghost u, .loading .ghost i {
+    background: linear-gradient(90deg, #ecebf5 0%, #f7f5ff 40%, #ecebf5 80%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .orbit { width: 54px; height: 54px; margin: 0 auto 4px; border-radius: 50%; background: conic-gradient(from 0deg, #6d4aff, #e8488a, transparent 70%); animation: spin 1s linear infinite;
+    -webkit-mask: radial-gradient(circle 21px, transparent 98%, #000); mask: radial-gradient(circle 21px, transparent 98%, #000); }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
+
+  .reveal > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+  .reveal > *:nth-child(2) { animation-delay: .04s; } .reveal > *:nth-child(3) { animation-delay: .08s; }
+  .reveal > *:nth-child(4) { animation-delay: .12s; } .reveal > *:nth-child(5) { animation-delay: .16s; }
+  .reveal > *:nth-child(6) { animation-delay: .2s; } .reveal > *:nth-child(n+7) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 12px); background: #17133a; color: #fff;
+    padding: 10px 18px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+    box-shadow: 0 12px 30px rgba(23,19,58,.3);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  code { background: #f1effa; padding: 1px 5px; border-radius: 5px; font-size: .92em; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Smart Meeting Notes &amp; Action-Item Extractor</h1>
-  <p>Paste messy notes and get decisions, owners, due dates and open questions.</p>
-  <span id="mode">checking…</span>
+  <div class="hero">
+    <div>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="m9 13 2 2 4-4"/></svg>
+        </div>
+        <div>
+          <h1>Smart Meeting Notes <span class="hl">&amp; Action-Item Extractor</span></h1>
+          <p>Turn messy notes into decisions, owners, due dates and open questions in seconds.</p>
+        </div>
+      </div>
+      <div class="steps" aria-hidden="true">
+        <span><b>1</b>Paste or upload notes</span>
+        <span><b>2</b>Extract with Claude</span>
+        <span><b>3</b>Copy as Markdown, Jira or email</span>
+      </div>
+    </div>
+    <span id="mode"><span class="dot"></span><span id="modetext">Checking…</span></span>
+  </div>
 </header>
 
 <main>
   <section class="panel" aria-label="Input">
-    <label for="notes">Meeting notes or transcript</label>
+    <div class="panel-title"><span class="num">1</span><label for="notes">Meeting notes or transcript</label></div>
     <textarea id="notes" placeholder="Paste raw standup or client-call notes here, or drop a .txt file…"></textarea>
     <div class="row">
       <input type="file" id="file" accept=".txt,text/plain" hidden>
-      <button id="upload" type="button">Upload .txt</button>
-      <button id="sample" type="button">Load sample</button>
+      <button id="upload" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Upload .txt</button>
+      <button id="sample" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg>Load sample</button>
       <button id="clear" type="button">Clear</button>
       <span class="meta" id="chars">0 characters</span>
     </div>
     <div class="row">
-      <label for="date" style="margin:0">Meeting date</label>
+      <label for="date">Meeting date</label>
       <input type="date" id="date">
       <span class="meta">Used to resolve “Friday”, “next week”…</span>
     </div>
@@ -86,12 +244,15 @@
       <input type="password" id="apikey" placeholder="sk-ant-…" style="width:100%" autocomplete="off">
     </details>
     <div class="row">
-      <button class="primary" id="go" type="button">Extract  (Ctrl+Enter)</button>
+      <button class="primary big" id="go" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
+        Extract insights <kbd>Ctrl + Enter</kbd>
+      </button>
     </div>
   </section>
 
   <section class="panel" aria-label="Results" aria-live="polite">
-    <div id="out"><div class="placeholder">Results will appear here.</div></div>
+    <div id="out"></div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
@@ -101,6 +262,14 @@ const $ = (id) => document.getElementById(id);
 const notesEl = $('notes');
 let result = null;          // last normalised result from the server
 let view = 'summary';       // summary | jira | email | markdown
+
+const ICONS = {
+  d: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  a: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  q: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+};
 
 const SAMPLE = `Weekly sync - Checkout revamp
 Attendees: Priya (PM), Marcus (backend), Lena (design), Tom (QA), client rep Dana
@@ -115,6 +284,19 @@ Attendees: Priya (PM), Marcus (backend), Lena (design), Tom (QA), client rep Dan
 - Decision: guest checkout stays enabled.
 - what's the rollback plan if conversion drops? parked for next week
 - Priya will book the go/no-go meeting for Dec 18`;
+
+// ---------- empty / loading states
+function ghosts(loading) {
+  const colors = ['#dcf5f4', '#ece7ff', '#fff1d6'];
+  return `<div class="ghosts${loading ? ' loading' : ''}">${[70, 90, 55].map((w, i) =>
+    `<div class="ghost"><i style="background:${colors[i]}"></i><u style="width:${w}%"></u></div>`).join('')}</div>`;
+}
+function showPlaceholder() {
+  $('out').innerHTML = `<div class="placeholder">${ghosts(false)}
+    <h3>Your meeting, organised</h3>
+    <p>Decisions, action items with owners and due dates, and open questions will appear here. Try <b>Load sample</b> to see it work.</p></div>`;
+}
+showPlaceholder();
 
 // ---------- input handling
 function updateCount() { $('chars').textContent = notesEl.value.length.toLocaleString() + ' characters'; }
@@ -143,13 +325,13 @@ $('apikey').value = sessionStorage.getItem('apikey') || '';
 $('apikey').oninput = (e) => { sessionStorage.setItem('apikey', e.target.value.trim()); refreshMode(); };
 
 let serverKey = false;
-async function refreshMode() {
+function refreshMode() {
   const ai = serverKey || $('apikey').value.trim();
-  $('mode').textContent = ai ? 'AI mode · Claude' : 'Demo mode · no API key';
-  $('mode').style.color = ai ? 'var(--low)' : 'var(--med)';
+  $('modetext').textContent = ai ? 'AI mode · Claude' : 'Demo mode · no API key';
+  $('mode').className = ai ? 'ai' : 'demo';
 }
 fetch('/api/status').then(r => r.json()).then(s => { serverKey = s.server_key; if (!serverKey) $('keybox').open = true; refreshMode(); })
-  .catch(() => { $('mode').textContent = 'server offline'; });
+  .catch(() => { $('modetext').textContent = 'Server offline'; $('mode').className = ''; });
 
 // ---------- extraction
 async function extract() {
@@ -157,7 +339,8 @@ async function extract() {
   const notes = notesEl.value;
   if (!notes.trim()) return showError('Please paste or upload some meeting notes first.');
   $('go').disabled = true;
-  $('out').innerHTML = '<div class="placeholder"><div class="spinner"></div>Reading the notes and pulling out decisions, owners and dates…</div>';
+  $('out').innerHTML = `<div class="placeholder"><div class="orbit"></div>
+    <h3>Reading your notes…</h3><p>Pulling out decisions, owners, due dates and open questions.</p><br>${ghosts(true)}</div>`;
   try {
     const res = await fetch('/api/extract', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -167,7 +350,7 @@ async function extract() {
     if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
     result = sanitize(data.result);
     result._mode = data.mode; result._ms = data.elapsed_ms; result._model = data.model;
-    render();
+    render(true);
   } catch (err) {
     showError(err instanceof TypeError ? "Can't reach the local server. Is it still running?" : err.message);
   } finally { $('go').disabled = false; }
@@ -235,30 +418,46 @@ const FORMATS = { summary: toMarkdown, markdown: toMarkdown, jira: toJira, email
 
 // ---------- rendering
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function list(items) { return items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="empty">None recorded.</p>'; }
-function cell(v) { return isMissing(v) ? `<span class="missing">${esc(v)}</span>` : esc(v); }
+function list(items, kind) { return items.length ? `<ul class="items ${kind}">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="empty">None recorded.</p>'; }
+function cell(v) { return isMissing(v) ? `<span class="missing">${esc(v)}</span>` : `<span class="due">${esc(v)}</span>`; }
+function owner(v) {
+  if (isMissing(v)) return cell(v);
+  let h = 0; for (const ch of v) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const initials = v.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  return `<span class="who"><span class="av" style="background:hsl(${h} 62% 52%)" aria-hidden="true">${esc(initials)}</span>${esc(v)}</span>`;
+}
+function section(kind, title, count, extra, body) {
+  return `<div class="section"><h3><span class="ico ${kind}">${ICONS[kind]}</span>${title} <span class="count">${count}${extra}</span></h3>${body}</div>`;
+}
 
-function render() {
+function render(animate = false) {
   const r = result; if (!r) return;
   const views = [['summary', 'Structured'], ['jira', 'Engineering · Jira'], ['email', 'Executive · Email'], ['markdown', 'Raw Markdown']];
+  const gaps = r.action_items.filter(a => isMissing(a.owner) || isMissing(a.due_date)).length;
   let html = `<div class="toolbar"><div class="seg" role="group" aria-label="Output format">${views.map(([k, l]) => `<button type="button" data-view="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>
-    <button class="primary" id="copy" type="button">Copy as Markdown</button>
-    <button id="dl" type="button">Download .md</button></div>`;
-  if (r._mode === 'demo') html += '<div class="notice warn">Demo mode: keyword heuristics, not AI. Add an API key for real extraction.</div>';
+    <span class="spacer"></span>
+    <button class="primary" id="copy" type="button">${ICONS.copy}Copy as Markdown</button>
+    <button id="dl" type="button">${ICONS.dl}Download .md</button></div>`;
+  let body = '';
+  if (r._mode === 'demo') body += '<div class="notice warn">⚡ Demo mode: keyword heuristics, not AI. Add an API key for real extraction.</div>';
   if (view === 'summary') {
-    const gaps = r.action_items.filter(a => isMissing(a.owner) || isMissing(a.due_date)).length;
-    html += `<h2 style="margin-top:0">${esc(r.meeting_title)}</h2>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
-      <h2>Key Decisions <span class="count">(${r.key_decisions.length})</span></h2>${list(r.key_decisions)}
-      <h2>Action Items <span class="count">(${r.action_items.length}${gaps ? ` · ${gaps} missing owner/date` : ''})</span></h2>
-      ${r.action_items.length ? `<table><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Priority</th></tr></thead><tbody>
-        ${r.action_items.map(a => `<tr><td>${esc(a.task)}</td><td>${cell(a.owner)}</td><td>${cell(a.due_date)}</td><td><span class="pri ${a.priority}">${a.priority}</span></td></tr>`).join('')}
-      </tbody></table>` : '<p class="empty">None recorded.</p>'}
-      <h2>Open Questions <span class="count">(${r.open_questions.length})</span></h2>${list(r.open_questions)}`;
+    body += `<div class="title-block"><h2>${esc(r.meeting_title)}</h2>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}</div>`;
+    body += `<div class="stats">
+      <div class="stat d"><b>${r.key_decisions.length}</b><span>Decisions</span></div>
+      <div class="stat a"><b>${r.action_items.length}</b><span>Action items</span></div>
+      <div class="stat q"><b>${r.open_questions.length}</b><span>Open questions</span></div>
+      <div class="stat g"><b>${gaps}</b><span>Missing owner/date</span></div></div>`;
+    body += section('d', 'Key Decisions', r.key_decisions.length, '', list(r.key_decisions, 'd'));
+    body += section('a', 'Action Items', r.action_items.length, gaps ? ` · ${gaps} missing owner/date` : '',
+      r.action_items.length ? `<div class="tbl-wrap"><table><thead><tr><th>Task</th><th>Owner</th><th>Due</th><th>Priority</th></tr></thead><tbody>
+        ${r.action_items.map(a => `<tr><td>${esc(a.task)}</td><td>${owner(a.owner)}</td><td>${cell(a.due_date)}</td><td><span class="pri ${a.priority}">${a.priority}</span></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="empty">None recorded.</p>');
+    body += section('q', 'Open Questions', r.open_questions.length, '', list(r.open_questions, 'q'));
   } else {
-    html += `<pre class="md">${esc(FORMATS[view](r))}</pre>`;
+    body += `<pre class="md">${esc(FORMATS[view](r))}</pre>`;
   }
-  html += `<p class="meta" style="margin-top:16px">${esc(r._model || '')} · ${((r._ms || 0) / 1000).toFixed(1)} s</p>`;
-  $('out').innerHTML = html;
+  body += `<div class="foot"><span class="chip">${esc(r._model || '')}</span><span>${((r._ms || 0) / 1000).toFixed(1)} s</span></div>`;
+  $('out').innerHTML = html + `<div${animate ? ' class="reveal"' : ''}>${body}</div>`;
   $('out').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
   $('copy').onclick = copyMarkdown;
   $('dl').onclick = () => {
@@ -273,15 +472,15 @@ async function copyMarkdown() {
   let ok = true;
   try { await navigator.clipboard.writeText(text); }
   catch { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
-  toast(ok ? 'Copied as Markdown' : 'Copy failed. Use Download .md instead.');
+  toast(ok ? '✓ Copied as Markdown' : 'Copy failed. Use Download .md instead.');
 }
 
 // Show the error above the previous result (if any) so earlier work isn't lost.
 function showError(msg) {
-  if (result) render(); else $('out').innerHTML = '';
+  if (result) render(); else showPlaceholder();
   $('out').insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(msg)}</div>`);
 }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1600); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
 </script>
 </body>
 </html>
