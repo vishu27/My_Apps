@@ -145,7 +145,7 @@ function extractWithHeuristics(notes) {
         l.match(/\b(?:owner|assigned to)\s*[:=]?\s*@?([A-Z][a-z]+)/i)?.[1] || "Unassigned";
       if (NOT_NAMES.has(owner.toLowerCase())) owner = "Unassigned";
       const due = l.match(/\b(?:by|before|due)\s+((?:next\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|eod|eow|end of (?:day|week|month|sprint)|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/i)?.[1] || "Not specified";
-      actions.push({ task: l, owner, due_date: due, priority: /urgent|asap|blocker|critical/i.test(l) ? "high" : "medium" });
+      actions.push({ task: l, owner, due_date: due, priority: /urgent|asap|blocker|blocking|critical/i.test(l) ? "high" : "medium" });
     }
   }
   return {
@@ -182,7 +182,8 @@ async function readJsonBody(req) {
 }
 
 async function handleExtract(req, res) {
-  const body = await readJsonBody(req);
+  const parsed = await readJsonBody(req);
+  const body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   const notes = typeof body.notes === "string" ? body.notes : "";
   if (!notes.trim()) throw new UserError(400, "Please paste or upload some meeting notes first.");
   if (notes.trim().length < 20) throw new UserError(400, "That is too short to be meeting notes - add a bit more detail.");
@@ -197,7 +198,9 @@ async function handleExtract(req, res) {
 }
 
 async function serveStatic(urlPath, res) {
-  const rel = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath).replace(/^\/+/, "");
+  let rel;
+  try { rel = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath).replace(/^\/+/, ""); }
+  catch { return sendJson(res, 400, { error: "Bad request" }); } // malformed %-encoding
   const file = path.resolve(PUBLIC_DIR, rel);
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return sendJson(res, 404, { error: "Not found" });
   try {
@@ -225,6 +228,16 @@ const server = http.createServer(async (req, res) => {
     else console.log(`  -> ${status}: ${err.message}`);
     if (!res.headersSent) sendJson(res, status, { error: status === 500 ? "Unexpected server error." : err.message });
   }
+});
+
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use - the app is probably already running.`);
+    console.error(`Open http://localhost:${PORT}, or stop the other copy first, or set PORT to another number.`);
+  } else {
+    console.error(`Server failed to start: ${err.message}`);
+  }
+  process.exit(1);
 });
 
 server.listen(PORT, "127.0.0.1", () => {

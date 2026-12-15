@@ -137,7 +137,8 @@ function readFile(f) {
   r.readAsText(f);
 }
 
-$('date').valueAsDate = new Date();
+// Local date (valueAsDate uses UTC, which shows yesterday's date early in the morning east of UTC).
+{ const d = new Date(); $('date').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 $('apikey').value = sessionStorage.getItem('apikey') || '';
 $('apikey').oninput = (e) => { sessionStorage.setItem('apikey', e.target.value.trim()); refreshMode(); };
 
@@ -152,6 +153,7 @@ fetch('/api/status').then(r => r.json()).then(s => { serverKey = s.server_key; i
 
 // ---------- extraction
 async function extract() {
+  if ($('go').disabled) return; // a request is already running (Ctrl+Enter bypasses the disabled button)
   const notes = notesEl.value;
   if (!notes.trim()) return showError('Please paste or upload some meeting notes first.');
   $('go').disabled = true;
@@ -167,7 +169,7 @@ async function extract() {
     result._mode = data.mode; result._ms = data.elapsed_ms; result._model = data.model;
     render();
   } catch (err) {
-    showError(err.message);
+    showError(err instanceof TypeError ? "Can't reach the local server. Is it still running?" : err.message);
   } finally { $('go').disabled = false; }
 }
 $('go').onclick = extract;
@@ -196,7 +198,8 @@ function toMarkdown(r) {
   L.push('', '## Action Items');
   if (r.action_items.length) {
     L.push('| # | Task | Owner | Due | Priority |', '|---|------|-------|-----|----------|');
-    r.action_items.forEach((a, i) => L.push(`| ${i + 1} | ${a.task.replace(/\|/g, '\\|')} | ${a.owner} | ${a.due_date} | ${a.priority} |`));
+    const c = (s) => String(s).replace(/\|/g, '\\|').replace(/\s*\r?\n\s*/g, ' '); // keep each row on one line
+    r.action_items.forEach((a, i) => L.push(`| ${i + 1} | ${c(a.task)} | ${c(a.owner)} | ${c(a.due_date)} | ${a.priority} |`));
   } else L.push('_None recorded._');
   L.push('', '## Open Questions', ...(r.open_questions.length ? r.open_questions.map(q => `- ${q}`) : ['_None recorded._']));
   return L.join('\n');
@@ -219,8 +222,10 @@ function toEmail(r) {
   const L = [`**Subject:** Update: ${r.meeting_title}`, '', 'Hi all,', '', r.summary || 'Quick summary of where we landed.', ''];
   if (r.key_decisions.length) L.push('**What we decided**', ...r.key_decisions.map(d => `- ${d}`), '');
   L.push(`**Next steps** (${r.action_items.length} actions${high.length ? `, ${high.length} high priority` : ''})`);
-  (high.length ? high : r.action_items.slice(0, 5)).forEach(a => L.push(`- ${a.task} (${a.owner}, ${a.due_date})`));
-  if (!high.length && r.action_items.length > 5) L.push(`- …and ${r.action_items.length - 5} more`);
+  const shown = high.length ? high : r.action_items.slice(0, 5);
+  shown.forEach(a => L.push(`- ${a.task} (${a.owner}, ${a.due_date})`));
+  const rest = r.action_items.length - shown.length;
+  if (rest > 0) L.push(`- …and ${rest} more${high.length ? ' (medium/low priority)' : ''}`);
   if (gaps) L.push('', `_Note: ${gaps} action item(s) still need an owner or a date._`);
   if (r.open_questions.length) L.push('', '**Decisions needed from you**', ...r.open_questions.map(q => `- ${q}`));
   L.push('', 'Best regards');
@@ -259,15 +264,16 @@ function render() {
   $('dl').onclick = () => {
     const blob = new Blob([FORMATS[view](r)], { type: 'text/markdown' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `meeting-${view}.md` });
-    a.click(); URL.revokeObjectURL(a.href);
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download
   };
 }
 
 async function copyMarkdown() {
   const text = FORMATS[view](result);
+  let ok = true;
   try { await navigator.clipboard.writeText(text); }
-  catch { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-  toast('Copied as Markdown');
+  catch { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+  toast(ok ? 'Copied as Markdown' : 'Copy failed. Use Download .md instead.');
 }
 
 // Show the error above the previous result (if any) so earlier work isn't lost.
