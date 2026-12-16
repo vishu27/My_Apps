@@ -1,0 +1,18 @@
+{
+  "name": "pr-release-notes",
+  "version": "1.0.0",
+  "description": "Turns a git diff or a local repo's recent commits into a PR description, jargon-free release notes and a risk report.",
+  "type": "module",
+  "main": "server.js",
+  "bin": { "pr-notes": "cli.js" },
+  "scripts": {
+    "start": "node server.js",
+    "cli": "node cli.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}

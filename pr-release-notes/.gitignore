@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+out/
+PR_DESCRIPTION.md
+RELEASE_NOTES.md

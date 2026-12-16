@@ -1,0 +1,149 @@
+diff --git a/.env.example b/.env.example
+index f3a81ec..1e14a25 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1,2 +1,4 @@
+ DATABASE_URL=postgres://localhost:5432/shop
+ SESSION_SECRET=change-me
++SAVED_CART_TTL_DAYS=14
++STRIPE_WEBHOOK_SECRET=whsec_replace_me
+diff --git a/README.md b/README.md
+index 81c215a..2679577 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,6 @@
+ # Corner Shop
+ 
+ Small online shop: product catalogue, cart and checkout.
++
++- Guest checkout: no account needed, just an email address.
++- Save your cart for later (kept for 14 days).
+diff --git a/config/database.js b/config/database.js
+index 9689cac..6ac34b9 100644
+--- a/config/database.js
++++ b/config/database.js
+@@ -1,5 +1,6 @@
+ export const pool = {
+   connectionString: process.env.DATABASE_URL,
+-  max: 10,
+-  idleTimeoutMillis: 30000,
++  max: 25,
++  idleTimeoutMillis: 10000,
++  ssl: { rejectUnauthorized: false },
+ };
+diff --git a/migrations/20261210_guest_checkout.sql b/migrations/20261210_guest_checkout.sql
+new file mode 100644
+index 0000000..c13b072
+--- /dev/null
++++ b/migrations/20261210_guest_checkout.sql
+@@ -0,0 +1,4 @@
++ALTER TABLE orders ALTER COLUMN user_id DROP NOT NULL;
++ALTER TABLE orders ADD COLUMN guest_email TEXT;
++ALTER TABLE orders DROP COLUMN coupon;
++CREATE INDEX idx_orders_guest_email ON orders (guest_email);
+diff --git a/migrations/20261211_saved_carts.sql b/migrations/20261211_saved_carts.sql
+new file mode 100644
+index 0000000..9a1b584
+--- /dev/null
++++ b/migrations/20261211_saved_carts.sql
+@@ -0,0 +1,6 @@
++CREATE TABLE saved_carts (
++  id UUID PRIMARY KEY,
++  session_id TEXT NOT NULL,
++  items JSONB NOT NULL,
++  expires_at TIMESTAMPTZ NOT NULL
++);
+diff --git a/package.json b/package.json
+index 186710f..dd6a314 100644
+--- a/package.json
++++ b/package.json
+@@ -1,9 +1,10 @@
+ {
+   "name": "corner-shop",
+-  "version": "2.3.0",
++  "version": "2.4.0",
+   "type": "module",
+   "dependencies": {
+     "express": "^5.1.0",
+-    "pg": "^8.16.0"
++    "pg": "^8.16.0",
++    "stripe": "^19.2.0"
+   }
+ }
+diff --git a/src/auth/session.js b/src/auth/session.js
+index 1aca388..d3621c0 100644
+--- a/src/auth/session.js
++++ b/src/auth/session.js
+@@ -1,10 +1,11 @@
+ const THIRTY_MINUTES = 30 * 60 * 1000;
++const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+ 
+-export function sessionCookie(user) {
++export function sessionCookie(user, { rememberMe = false } = {}) {
+   return {
+     name: "sid",
+     value: user.sessionId,
+-    options: { httpOnly: true, secure: true, sameSite: "strict", maxAge: THIRTY_MINUTES },
++    options: { httpOnly: true, secure: true, sameSite: "lax", maxAge: rememberMe ? SEVEN_DAYS : THIRTY_MINUTES },
+   };
+ }
+ 
+diff --git a/src/cart/savedCart.js b/src/cart/savedCart.js
+new file mode 100644
+index 0000000..dacc20a
+--- /dev/null
++++ b/src/cart/savedCart.js
+@@ -0,0 +1,16 @@
++import { randomUUID } from "node:crypto";
++
++const DAYS = 24 * 60 * 60 * 1000;
++
++export async function saveForLater(db, sessionId, items) {
++  const id = randomUUID();
++  const expiresAt = new Date(Date.now() + Number(process.env.SAVED_CART_TTL_DAYS || 14) * DAYS);
++  await db.savedCarts.insert({ id, sessionId, items, expiresAt });
++  return { id, expiresAt };
++}
++
++export async function restoreSavedCart(db, id) {
++  const saved = await db.savedCarts.find(id);
++  if (!saved || saved.expiresAt < new Date()) return null;
++  return saved.items;
++}
+diff --git a/src/checkout/checkout.js b/src/checkout/checkout.js
+index c5d34ad..a4cd729 100644
+--- a/src/checkout/checkout.js
++++ b/src/checkout/checkout.js
+@@ -1,11 +1,17 @@
+ import { requireLogin } from "../auth/session.js";
+ 
++const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
++
+ export function registerCheckout(app, db) {
+-  app.post("/checkout", requireLogin, async (req, res) => {
+-    const cart = await db.carts.findByUser(req.user.id);
++  app.post("/checkout", async (req, res) => {
++    const guestEmail = req.body?.guestEmail;
++    if (!req.user && !guestEmail) return res.status(401).json({ error: "Sign in or enter an email to check out" });
++    if (guestEmail && !EMAIL.test(guestEmail)) return res.status(400).json({ error: "Please enter a valid email address" });
++
++    const cart = req.user ? await db.carts.findByUser(req.user.id) : await db.carts.findBySession(req.sessionId);
+     if (!cart || cart.items.length === 0) return res.status(400).json({ error: "Your cart is empty" });
+     const total = cart.items.reduce((sum, i) => sum + i.price * i.qty, 0);
+-    const order = await db.orders.create({ userId: req.user.id, total, coupon: cart.coupon });
++    const order = await db.orders.create({ userId: req.user?.id ?? null, guestEmail: guestEmail ?? null, total });
+     res.json({ orderId: order.id, total });
+   });
+ }
+diff --git a/tests/checkout.test.js b/tests/checkout.test.js
+index cd9fc92..b37b9df 100644
+--- a/tests/checkout.test.js
++++ b/tests/checkout.test.js
+@@ -4,3 +4,7 @@ import assert from "node:assert/strict";
+ test("checkout rejects an empty cart", async () => {
+   assert.ok(true);
+ });
++
++test("guest checkout requires a valid email", async () => {
++  assert.ok(true);
++});

@@ -1,0 +1,40 @@
+diff --git a/src/billing/invoice.py b/src/billing/invoice.py
+index 3fcd2c2..41e65be 100644
+--- a/src/billing/invoice.py
++++ b/src/billing/invoice.py
+@@ -1,7 +1,12 @@
++from decimal import Decimal, ROUND_HALF_UP
++
++
+ def invoice_total(lines, tax_rate):
+-    subtotal = sum(line["price"] * line["qty"] for line in lines)
+-    return int(subtotal * (1 + tax_rate) * 100) / 100
++    """Total including tax, rounded to the nearest cent (half up)."""
++    subtotal = sum(Decimal(str(line["price"])) * line["qty"] for line in lines)
++    total = subtotal * (1 + Decimal(str(tax_rate)))
++    return float(total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+ 
+ 
+ def format_amount(amount, currency="USD"):
+-    return f"{currency} {amount:.2f}"
++    return f"{currency} {amount:,.2f}"
+diff --git a/tests/test_invoice.py b/tests/test_invoice.py
+index 6baac11..d076d2b 100644
+--- a/tests/test_invoice.py
++++ b/tests/test_invoice.py
+@@ -1,7 +1,14 @@
+ import unittest
+-from src.billing.invoice import invoice_total
++from src.billing.invoice import invoice_total, format_amount
+ 
+ 
+ class TestInvoice(unittest.TestCase):
+     def test_simple_total(self):
+         self.assertEqual(invoice_total([{"price": 10, "qty": 2}], 0.1), 22.0)
++
++    def test_rounds_half_up_instead_of_truncating(self):
++        # 19.99 * 3 * 1.0825 = 64.917525 -> 64.92 (was truncated to 64.91)
++        self.assertEqual(invoice_total([{"price": 19.99, "qty": 3}], 0.0825), 64.92)
++
++    def test_thousands_separator(self):
++        self.assertEqual(format_amount(1234.5), "USD 1,234.50")
