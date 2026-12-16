@@ -13,6 +13,8 @@ import path from "node:path";
 const TIMEOUT_MS = 20_000;
 const MAX_OUTPUT = 40_000;
 const SAFE_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,80}\.(py|js|mjs|cjs|ts|mts|java|cs)$/;
+// The extensions each runner can actually load (a .js module can't be imported by a Python test).
+const EXTENSIONS = { python: /\.py$/, javascript: /\.(js|mjs|cjs)$/, typescript: /\.(ts|mts|js|mjs)$/, java: /\.java$/, csharp: /\.cs$/ };
 
 function probe(cmd, args) {
   try {
@@ -70,6 +72,10 @@ export async function runTests(language, files) {
   if (!SAFE_NAME.test(moduleFilename) || !SAFE_NAME.test(testFilename) || moduleFilename === testFilename) {
     return { ran: false, reason: "Unsafe or invalid file names were proposed, so the tests were not run." };
   }
+  const ext = EXTENSIONS[language];
+  if (!ext || !ext.test(moduleFilename) || !ext.test(testFilename)) {
+    return { ran: false, reason: `The file names (${moduleFilename}, ${testFilename}) don't match ${language}, so the tests were not run.` };
+  }
   const cmd = commandFor(language, testFilename);
   if (!cmd) {
     const what = { java: "a Java JDK with JUnit 5", csharp: "the .NET SDK with xUnit", python: "Python" }[language] || language;
@@ -85,17 +91,35 @@ export async function runTests(language, files) {
       PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: dir, TMP: dir, USERPROFILE: process.env.USERPROFILE,
       PYTHONIOENCODING: "utf-8", PYTHONDONTWRITEBYTECODE: "1", NO_COLOR: "1", FORCE_COLOR: "0",
     };
-    const { code, output, timedOut } = await new Promise((resolve) => {
+    const { code, output, timedOut, summary } = await new Promise((resolve) => {
       const child = spawn(cmd[0], cmd[1], { cwd: dir, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      let output = ""; let timedOut = false;
-      const add = (d) => { if (output.length < MAX_OUTPUT) output += d.toString("utf8"); };
+      // Keep the END of the output: that's where Python prints "Ran N tests" and the verdict.
+      // setEncoding decodes UTF-8 across chunk boundaries (no broken characters).
+      // The summary lines are also collected as they stream past, so trimming can never lose them
+      // (node prints its summary BEFORE the failure details, Python prints it at the very end).
+      let output = ""; let timedOut = false; let trimmed = false; let partial = ""; const summary = [];
+      const SUMMARY = /^\s*(ℹ (tests|pass|fail|cancelled|skipped|todo) \d+|Ran \d+ tests? in|OK\b|FAILED \()/;
+      const add = (d) => {
+        output += d;
+        const lines = (partial + d).split(/\r?\n/); partial = lines.pop();
+        for (const l of lines) if (SUMMARY.test(l)) summary.push(l.trim());
+        if (output.length > MAX_OUTPUT * 4) { output = output.slice(-MAX_OUTPUT * 2); trimmed = true; }
+      };
+      child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
       child.stdout.on("data", add); child.stderr.on("data", add);
+      const finish = (r) => {
+        if (SUMMARY.test(partial)) summary.push(partial.trim());
+        r.summary = summary.join("\n");
+        if (r.output.length > MAX_OUTPUT) { r.output = r.output.slice(-MAX_OUTPUT); trimmed = true; }
+        if (trimmed) r.output = "[... earlier output trimmed ...]\n" + r.output;
+        resolve(r);
+      };
       const timer = setTimeout(() => { timedOut = true; killTree(child); }, TIMEOUT_MS);
-      child.on("error", (err) => { clearTimeout(timer); resolve({ code: -1, output: `Could not start the test runner: ${err.message}`, timedOut }); });
-      child.on("close", (code) => { clearTimeout(timer); resolve({ code, output, timedOut }); });
+      child.on("error", (err) => { clearTimeout(timer); finish({ code: -1, output: `Could not start the test runner: ${err.message}`, timedOut }); });
+      child.on("close", (code) => { clearTimeout(timer); finish({ code, output, timedOut }); });
     });
     const clean = output.replaceAll(dir + path.sep, "").replaceAll(dir, ".").replace(/\x1b\[[0-9;]*m/g, "");
-    const counts = parseCounts(language, clean);
+    const counts = parseCounts(language, summary || clean);
     return {
       ran: true, command: `${path.basename(cmd[0])} ${cmd[1].join(" ")}`, exit_code: code, timed_out: timedOut,
       ok: code === 0 && !timedOut && counts.total > 0, ...counts,

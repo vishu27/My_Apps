@@ -262,14 +262,19 @@ function updateBadge() {
 }
 codeEl.addEventListener('input', () => { syncGutter(); clearTimeout(detectT); detectT = setTimeout(updateBadge, 150); });
 codeEl.addEventListener('scroll', () => { $('gutter').scrollTop = codeEl.scrollTop; });
+let tabEscape = false; // after Esc, Tab leaves the editor again (keyboard users can't get stuck)
 codeEl.addEventListener('keydown', (e) => { // Tab inserts spaces instead of leaving the editor
-  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+  if (e.key === 'Escape') { tabEscape = true; return; }
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !tabEscape) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+  else if (e.key !== 'Tab') tabEscape = false;
 });
+codeEl.addEventListener('focus', () => { tabEscape = false; });
 $('langSel').onchange = updateBadge;
-function setCode(text, lang = '') { codeEl.value = text.replace(/^﻿/, '').replace(/\r\n/g, '\n'); $('langSel').value = lang; syncGutter(); updateBadge(); }
+let uploadedName = ''; // an uploaded file keeps its name, so the generated test imports the right file
+function setCode(text, lang = '', name = '') { uploadedName = name; codeEl.value = text.replace(/^﻿/, '').replace(/\r\n/g, '\n'); $('langSel').value = lang; syncGutter(); updateBadge(); }
 $('clear').onclick = () => { setCode(''); codeEl.focus(); };
 document.querySelectorAll('[data-sample]').forEach(b => b.onclick = async () => {
-  try { const r = await fetch('/samples/' + b.dataset.sample); if (!r.ok) throw 0; setCode(await r.text()); }
+  try { const r = await fetch('/samples/' + b.dataset.sample); if (!r.ok) throw 0; setCode(await r.text(), '', b.dataset.sample); }
   catch { showError('Could not load the sample.'); }
 });
 const EXT = { py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', mts: 'typescript', java: 'java', cs: 'csharp' };
@@ -284,9 +289,16 @@ function readFile(f) {
   if (!EXT[ext] && ext !== 'txt') return showError('Use a .py, .js, .ts, .java or .cs file.');
   if (f.size > 60_000) return showError('That file is over 60 KB. Paste one function or class at a time.');
   const r = new FileReader();
-  r.onload = () => { setCode(String(r.result), EXT[ext] || ''); toast(`Loaded ${f.name}`); };
+  r.onload = () => {
+    // UTF-8 first; older Windows files are often Windows-1252 (accented letters, £, €)
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(r.result); }
+    catch { text = new TextDecoder('windows-1252').decode(r.result); }
+    setCode(text, EXT[ext] || '', EXT[ext] ? f.name : '');
+    toast(`Loaded ${f.name}`);
+  };
   r.onerror = () => showError('Could not read that file.');
-  r.readAsText(f);
+  r.readAsArrayBuffer(f);
 }
 document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze(); });
 
@@ -302,7 +314,7 @@ async function analyze() {
   let p = 0; const tick = setInterval(() => { const el = document.querySelector(`[data-p="${p}"]`); if (el) { el.className = 'on'; el.textContent = '● ' + phases[p]; } if (p < phases.length - 1) p++; }, 2500);
   try {
     const res = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, language: $('langSel').value, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
+      body: JSON.stringify({ code, language: $('langSel').value, filename: uploadedName, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
     const d = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
     if (!res.ok || d.error) throw new Error(d.error || `HTTP ${res.status}`);
     result = d; result._code = code; refactor = null;
@@ -361,7 +373,8 @@ function render(fresh = false) {
   const d = result; if (!d) return;
   const lines = d._code.split('\n');
   const issuesCnt = d.issues.length;
-  const testState = !d.run?.ran ? '' : d.run.ok ? `<span class="cnt green">✓ ${d.run.passed + d.run.expected_failures}</span>` : `<span class="cnt red">✗ ${d.run.failed}</span>`;
+  const testState = !d.run?.ran ? '' : d.run.ok ? `<span class="cnt green">✓ ${d.run.passed + d.run.expected_failures}</span>`
+    : `<span class="cnt red">${d.run.timed_out ? 'timeout' : `✗ ${d.run.failed || '!'}`}</span>`;
   const tabs = [['explain', 'Explanation', ''], ['issues', 'Edge cases', `<span class="cnt ${issuesCnt ? 'amber' : 'green'}">${issuesCnt}</span>`], ['tests', 'Unit tests', testState], ['refactor', 'Refactor ★', '']];
   let html = `<div class="tabs" role="tablist">${tabs.map(([k, l, c]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l} ${c}</button>`).join('')}</div>`;
   if (d.mode === 'demo') html += '<div class="notice warn">⚡ Demo mode: keyword rules, not AI. Tests are only smoke tests. Add an API key for the real thing.</div>';
@@ -407,7 +420,7 @@ function renderRefactor() {
   }
   if (refactor.loading) return html + '<div class="loading"><div class="ring"></div>Refactoring and re-running the tests…</div>';
   if (refactor.error) return html + `<div class="notice err">${esc(refactor.error)}</div><button class="primary" id="doRefactor" type="button">${ICON.wand}Try again</button>`;
-  html += runBanner(refactor.run, 'original tests still') + timeline(refactor.rounds);
+  html += refactorBanner(refactor) + timeline(refactor.rounds);
   html += `<h4 style="margin:6px 0">What changed</h4><ul class="changes">${refactor.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
   html += fileBlock('refactored:' + d.module_filename, refactor.refactored_code, d.language).replace(`>refactored:${esc(d.module_filename)}<`, `>${esc(d.module_filename)} (refactored)<`);
   return html;
@@ -415,15 +428,29 @@ function renderRefactor() {
 async function doRefactor() {
   const d = result;
   refactor = { loading: true }; render();
+  // The refactor must reproduce the ORIGINAL results (which may include a still-failing test).
+  const baseline = d.run?.ran && !d.run.timed_out ? { total: d.run.total, passed: d.run.passed, failed: d.run.failed, expected_failures: d.run.expected_failures } : null;
+  let next;
   try {
     const res = await fetch('/api/refactor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ language: d.language, module_filename: d.module_filename, module_code: d.module_code, test_filename: d.test_filename,
-        test_code: d.test_code, issues: d.issues, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
+        test_code: d.test_code, issues: d.issues, baseline, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
     const r = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
     if (!res.ok || r.error) throw new Error(r.error || `HTTP ${res.status}`);
-    refactor = r;
-  } catch (err) { refactor = { error: err instanceof TypeError ? "Can't reach the local server." : err.message }; }
+    next = r;
+  } catch (err) { next = { error: err instanceof TypeError ? "Can't reach the local server." : err.message }; }
+  if (result !== d) return; // a newer analysis replaced this one while we waited: drop the stale reply
+  refactor = next;
   if (tab === 'refactor') render();
+}
+function refactorBanner(r) {
+  const run = r.run;
+  if (!run?.ran) return runBanner(run);
+  const parts = [`${run.passed} passed`];
+  if (run.expected_failures) parts.push(`${run.expected_failures} expected failure${run.expected_failures > 1 ? 's' : ''}`);
+  if (run.failed) parts.push(`${run.failed} failing`);
+  if (run.same) return `<div class="banner ok">${ICON.ok}<div><b>Behaviour unchanged: the tests give the same results as before</b>${parts.join(' · ')} · ${(run.ms / 1000).toFixed(1)} s</div></div>`;
+  return `<div class="banner bad">${ICON.bad}<div><b>${run.timed_out ? 'Test run timed out' : 'The refactor changed behaviour'}</b>${parts.join(' · ')}${r.baseline ? ` (before: ${esc(r.baseline)})` : ''}. Don't use this version.</div></div>`;
 }
 
 async function copyText(text) {

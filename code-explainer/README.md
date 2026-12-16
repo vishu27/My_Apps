@@ -62,6 +62,7 @@ code ─▶ detect language (heuristics, shared by browser + server)
 - Each run uses a fresh temp folder that is deleted afterwards, has a **20-second timeout** (the whole process tree is killed), gets no stdin, and runs with a **minimal environment: `ANTHROPIC_API_KEY` is not passed to it** (verified by a test).
 - File names proposed by the model are checked against a strict pattern (no paths, no `..`).
 - If the model changes your logic while preparing the module file, the app falls back to your original code and tells you.
+- **Only this app's own page can call it.** Because the server runs code, a website open in another tab must not be able to send it code. Requests need a `localhost` Host header (this blocks DNS rebinding), an Origin of this server if one is sent, and `Content-Type: application/json`, which a cross-site page can't send without a CORS preflight that the server never approves.
 - The server listens on `127.0.0.1` only. Request bodies are capped at 1 MB and code at 30,000 characters.
 
 ## Tested with the real API
@@ -95,6 +96,23 @@ Also checked:
   - `../evil.py` is refused.
   - The API key is absent in the test process.
 - **UI** at desktop width, in both AI and demo mode.
+
+### Bug review (2026-12-16)
+
+Each bug was reproduced with a probe script before it was fixed, then re-checked.
+
+| Bug | Before | After |
+|---|---|---|
+| **A website you visit could run code on your computer** by posting to the local server (`text/plain` needs no CORS preflight; a DNS-rebinding page could too) | probe file created, HTTP 200 | HTTP 403 / 415, nothing runs |
+| The guardrail rejected the `export` keyword the prompt itself asks Claude to add to TypeScript, so unexported TS functions couldn't be imported by their tests | rejected | accepted (real run: `mathUtils.ts`, 7 pass + 3 todo) |
+| Long Python output was cut before `Ran N tests`, so 300 failing tests were reported as **0 tests** | total 0 | total 300, failed 300 (summary lines are captured while streaming; the end of the output is kept) |
+| A test could be paired with a module of another language (`.py` test + `.js` module) | ran | refused with a clear reason |
+| Refactor was judged "all green" instead of "same results as before", so code whose tests still had a failure could never pass the check | wrong verdict | compares with the original counts |
+| A refactor reply arriving after a newer analysis was shown against the new code | stale result shown | dropped |
+| Large files: `max_tokens` 16,000 also has to hold the thinking, and non-streaming calls have a time limit | possible cut-off | streaming, 32,000 |
+| Uploaded file name ignored, so the downloaded test imported a made-up module name | `stats_utils.py` | your file's name |
+| Demo mode: class methods tested as module functions; partly exported TS failed | 1 fail each | pass |
+| UI: Windows-1252 uploads garbled; Tab key trapped keyboard users; "✗ 0" badge after a timeout | | decoded / Esc then Tab leaves / "timeout" |
 
 ## Files
 

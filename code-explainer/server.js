@@ -156,16 +156,18 @@ function mapApiError(err) {
   return err;
 }
 
-async function callJson(client, usage, { system, schema, messages, effort = "medium", max_tokens = 16000 }) {
+// Streams (then waits for the final message) so large files with long answers don't hit the SDK's
+// non-streaming time limit. max_tokens covers thinking + the JSON, which repeats the module code.
+async function callJson(client, usage, { system, schema, messages, effort = "medium", max_tokens = 32000 }) {
   let response;
   try {
-    response = await client.beta.messages.create({
+    response = await client.beta.messages.stream({
       model: MODEL, max_tokens,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default", // if a safety check declines, the API reruns on a fallback model
       system, messages,
       output_config: { effort, format: { type: "json_schema", schema } },
-    });
+    }).finalMessage();
   } catch (err) { throw mapApiError(err); }
   usage.input_tokens += response.usage?.input_tokens || 0;
   usage.output_tokens += response.usage?.output_tokens || 0;
@@ -181,8 +183,10 @@ async function callJson(client, usage, { system, schema, messages, effort = "med
 function keepsOriginal(original, candidate) {
   const want = original.split("\n").map((l) => l.trim()).filter(Boolean);
   const have = candidate.split("\n").map((l) => l.trim());
+  // Adding a visibility keyword is allowed (the prompt asks for "export" in TypeScript, for example).
+  const bare = (l) => l.replace(/^(export\s+(default\s+)?|public\s+)/, "");
   let i = 0;
-  for (const line of have) if (i < want.length && line === want[i]) i++;
+  for (const line of have) if (i < want.length && (line === want[i] || bare(line) === want[i])) i++;
   return i === want.length;
 }
 
@@ -197,10 +201,12 @@ const summaryOf = (run) => (run.ran
   : { skipped: true, reason: run.reason });
 
 // ------------------------------------------------------------------ AI path
-async function analyzeWithClaude(code, hint, runLocally, apiKey) {
+async function analyzeWithClaude(code, hint, runLocally, apiKey, filename) {
   const client = new Anthropic({ apiKey });
   const usage = { input_tokens: 0, output_tokens: 0 };
-  const user = `Heuristic language guess: ${hint || "unknown"}
+  // An uploaded file keeps its own name, so the downloaded test imports the user's real file.
+  const fileNote = filename ? `\nThe code is the user's file "${filename}": use exactly that as module_filename (if it matches the language).` : "";
+  const user = `Heuristic language guess: ${hint || "unknown"}${fileNote}
 
 <code_with_line_numbers>
 ${numbered(code)}
@@ -275,17 +281,27 @@ ${body.test_code}
   }];
   let { data, content } = await callJson(client, usage, { system: REFACTOR_SYSTEM, schema: REFACTOR_SCHEMA, messages });
   const files = (code) => ({ moduleFilename: body.module_filename, moduleCode: code, testFilename: body.test_filename, testCode: body.test_code });
+  // "Behaviour unchanged" means the SAME results as the original code gave: not necessarily all green
+  // (if the analysis left a failing test, the refactor must fail it the same way).
+  const b = body.baseline && typeof body.baseline === "object" ? body.baseline : null;
+  const hasBaseline = b && ["total", "passed", "failed", "expected_failures"].every((k) => Number.isInteger(b[k]));
+  const same = (run) => run.ran && !run.timed_out && (hasBaseline
+    ? run.total === b.total && run.passed === b.passed && run.failed === b.failed && run.expected_failures === b.expected_failures
+    : run.ok);
+  const want = hasBaseline ? `${b.passed} passed, ${b.failed} failed, ${b.expected_failures} expected failures` : "all passing";
   const rounds = [];
   let run = body.run_tests ? await runTests(body.language, files(data.refactored_code)) : { ran: false, reason: "Local test run was switched off." };
-  rounds.push({ round: 1, action: "Refactored", ...summaryOf(run) });
-  if (run.ran && !run.ok) {
+  run.same = same(run);
+  rounds.push({ round: 1, action: "Refactored", ...summaryOf(run), same: run.same });
+  if (run.ran && !run.same) {
     messages.push({ role: "assistant", content });
-    messages.push({ role: "user", content: `The existing tests no longer pass against your refactor:\n<runner_output>\n${run.output.slice(-12_000)}\n</runner_output>\nRestore the original behaviour while keeping the readability improvements. Return the complete file again.` });
+    messages.push({ role: "user", content: `The original code gave: ${want}. Your refactor gives: ${run.passed} passed, ${run.failed} failed, ${run.expected_failures} expected failures${run.timed_out ? " (TIMED OUT)" : ""}.\n<runner_output>\n${run.output.slice(-12_000)}\n</runner_output>\nRestore the original behaviour while keeping the readability improvements. Return the complete file again.` });
     ({ data } = await callJson(client, usage, { system: REFACTOR_SYSTEM, schema: REFACTOR_SCHEMA, messages }));
     run = await runTests(body.language, files(data.refactored_code));
-    rounds.push({ round: 2, action: "Claude restored behaviour", ...summaryOf(run) });
+    run.same = same(run);
+    rounds.push({ round: 2, action: "Claude restored behaviour", ...summaryOf(run), same: run.same });
   }
-  return { mode: "ai", refactored_code: data.refactored_code, changes: data.changes, run, rounds, usage };
+  return { mode: "ai", refactored_code: data.refactored_code, changes: data.changes, run, rounds, usage, baseline: hasBaseline ? want : null };
 }
 
 // ------------------------------------------------------------------ demo path (no key)
@@ -297,9 +313,13 @@ function analyzeHeuristic(code, language) {
   lines.forEach((raw, i) => {
     const l = raw.trim(); const n = i + 1;
     if (!l || /^[{}();]+$/.test(l)) return;
+    // Only unindented definitions are module-level (methods and nested helpers can't be imported).
+    const topLevel = !/^\s/.test(raw);
     let m, text = null;
-    if ((m = l.match(/^(?:export\s+)?(?:async\s+)?(?:def|function)\s+(\w+)\s*\(([^)]*)\)/))) { funcs.push(m[1]); text = `Defines ${m[1]}(${m[2].trim()}).`; }
-    else if ((m = l.match(/^(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/))) { funcs.push(m[1]); text = `Defines ${m[1]} as an arrow function.`; }
+    if ((m = l.match(/^(?:export\s+)?(?:async\s+)?(?:def|function)\s+(\w+)\s*\(([^)]*)\)/))) {
+      if (topLevel) funcs.push(m[1]);
+      text = `${topLevel ? "Defines" : /\bself\b|\bthis\b/.test(m[2]) || /^\s+def\b/.test(raw) ? "Defines method" : "Defines helper"} ${m[1]}(${m[2].trim()}).`;
+    } else if ((m = l.match(/^(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>/))) { if (topLevel) funcs.push(m[1]); text = `Defines ${m[1]} as an arrow function.`; }
     else if ((language === "java" || language === "csharp") && (m = l.match(/^(?:public\s+|private\s+|protected\s+|static\s+)*(?:[\w<>[\]]+\s+)(\w+)\s*\(([^)]*)\)\s*\{?$/))
       && !/^(if|for|while|switch|return|throw|new|await|catch)\b/.test(l)) { funcs.push(m[1]); text = `Declares method ${m[1]}(${m[2].trim()}).`; }
     else if (/^class\b|^\w.*\bclass\s+\w+/.test(l)) text = "Declares a class.";
@@ -329,15 +349,21 @@ function analyzeHeuristic(code, language) {
     testFilename = "test_module.py";
     testCode = `import unittest\nimport module\n\n\nclass TestSmoke(unittest.TestCase):\n    """Demo mode: only checks the functions exist. Add an API key for real tests."""\n\n${names.map((f) => `    def test_${f}_exists(self):\n        self.assertTrue(callable(getattr(module, "${f}", None)))\n`).join("\n") || "    def test_imports(self):\n        self.assertIsNotNone(module)\n"}\n\nif __name__ == "__main__":\n    unittest.main()\n`;
   } else if (language === "javascript" || language === "typescript") {
-    const isEsm = /^\s*export\s/m.test(code) || language === "typescript";
-    if (!/module\.exports|^\s*export\s/m.test(code) && names.length) {
-      moduleCode = language === "typescript" ? code : `${code}\n\nmodule.exports = { ${names.join(", ")} };\n`;
-      if (language === "typescript") moduleCode = code.replace(new RegExp(`^(\\s*)(function|const)\\s+(${names.join("|")})\\b`, "gm"), "$1export $2 $3");
+    const isEsm = language === "typescript" || /^\s*(export|import)\s/m.test(code);
+    let tested = names;
+    if (isEsm && names.length) {
+      // Export every top-level function that isn't exported yet (only adds the keyword).
+      moduleCode = code.replace(new RegExp(`^(async\\s+function|function|const|let)\\s+(${names.join("|")})\\b`, "gm"), "export $1 $2");
+    } else if (/module\.exports/.test(code)) {
+      const exportsText = code.slice(code.indexOf("module.exports"));
+      tested = names.filter((f) => new RegExp(`\\b${f}\\b`).test(exportsText));
+    } else if (names.length) {
+      moduleCode = `${code}\n\nmodule.exports = { ${names.join(", ")} };\n`;
     }
     testFilename = `module.test.${ext}`;
-    const imp = isEsm || language === "typescript" ? `import * as mod from "./${moduleFilename}";` : `const mod = require("./${moduleFilename}");`;
-    const head = isEsm || language === "typescript" ? `import test from "node:test";\nimport assert from "node:assert/strict";` : `const test = require("node:test");\nconst assert = require("node:assert/strict");`;
-    testCode = `${head}\n${imp}\n\n// Demo mode: only checks the functions exist. Add an API key for real tests.\n${names.map((f) => `test("${f} is exported", () => {\n  assert.equal(typeof mod.${f}, "function");\n});\n`).join("\n") || `test("module loads", () => {\n  assert.ok(mod);\n});\n`}`;
+    const imp = isEsm ? `import * as mod from "./${moduleFilename}";` : `const mod = require("./${moduleFilename}");`;
+    const head = isEsm ? `import test from "node:test";\nimport assert from "node:assert/strict";` : `const test = require("node:test");\nconst assert = require("node:assert/strict");`;
+    testCode = `${head}\n${imp}\n\n// Demo mode: only checks the functions exist. Add an API key for real tests.\n${tested.map((f) => `test("${f} is exported", () => {\n  assert.equal(typeof mod.${f}, "function");\n});\n`).join("\n") || `test("module loads", () => {\n  assert.ok(mod);\n});\n`}`;
   } else {
     testFilename = language === "java" ? "ModuleTest.java" : "ModuleTests.cs";
     testCode = `// Demo mode can't write ${LANGUAGES[language]?.label || ""} tests. Add an API key for real tests.\n`;
@@ -390,10 +416,11 @@ async function handleAnalyze(req, res) {
   const detected = detectLanguage(code);
   const hint = chosen || detected.language;
   const runLocally = body.run_tests !== false;
+  const filename = /^[A-Za-z_][\w.-]{0,80}\.(py|js|mjs|cjs|ts|mts|java|cs)$/.test(str(body.filename)) ? str(body.filename) : null;
   const apiKey = keyFrom(body);
   const started = Date.now();
   let out;
-  if (apiKey) out = await analyzeWithClaude(code, hint, runLocally, apiKey);
+  if (apiKey) out = await analyzeWithClaude(code, hint, runLocally, apiKey, filename);
   else {
     if (!hint) throw new UserError(400, "Couldn't tell which language this is. Pick it from the language menu.");
     out = analyzeHeuristic(code, hint);
@@ -426,12 +453,30 @@ async function serveFile(dir, rel, res) {
   } catch { sendJson(res, 404, { error: "Not found" }); }
 }
 
+// This server runs code on the machine, so only this app's own page may call it.
+// - Host must be localhost: blocks DNS-rebinding pages that point their own domain at 127.0.0.1.
+// - A browser sends Origin on cross-site POSTs: it must be this server.
+// - POSTs must be application/json: a cross-site page can't send that without a CORS preflight,
+//   which this server never approves.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+function checkLocalRequest(req) {
+  if (!LOCAL_HOST.test(req.headers.host || "")) throw new UserError(403, "Open the app at http://localhost:" + PORT);
+  const origin = req.headers.origin;
+  if (origin && !new RegExp(`^http://(localhost|127\\.0\\.0\\.1|\\[::1\\]):${PORT}$`, "i").test(origin)) {
+    throw new UserError(403, "Requests from other websites are not allowed.");
+  }
+  if (req.method === "POST" && !/^application\/json\b/i.test(req.headers["content-type"] || "")) {
+    throw new UserError(415, "Send the request as application/json.");
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname); }
   catch { return sendJson(res, 400, { error: "Bad request" }); }
   console.log(`${new Date().toLocaleTimeString()} ${req.method} ${pathname}`);
   try {
+    checkLocalRequest(req);
     if (req.method === "GET" && pathname === "/api/status") {
       return sendJson(res, 200, { model: MODEL, server_key: Boolean(process.env.ANTHROPIC_API_KEY), toolchains: TOOLCHAINS, frameworks: FRAMEWORKS });
     }
