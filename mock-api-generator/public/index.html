@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instant Mock API &amp; Fake Data Generator</title>
+<style>
+  :root {
+    --bg: #fdf6f8; --panel: #fff; --ink: #2a1320; --muted: #7a6470; --line: #f3e1e8;
+    --rose: #e11d74; --berry: #be185d; --coral: #f43f5e; --green: #0f9d63; --amber: #d97706; --red: #dc2650; --blue: #2563eb;
+    --grad: linear-gradient(120deg, #f43f5e 0%, #e11d74 50%, #be185d 100%);
+    --code-bg: #22111b; --code-ink: #fbe9f1;
+    --shadow: 0 1px 2px rgba(42,19,32,.04), 0 8px 28px rgba(190,24,93,.09);
+    --radius: 18px; --mono: "Cascadia Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); min-height: 100vh; font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(900px 500px at 100% 0%, rgba(244,63,94,.10), transparent 60%), radial-gradient(800px 500px at 0% 45%, rgba(225,29,116,.07), transparent 60%), var(--bg); }
+
+  header { position: relative; overflow: hidden; color: #fff; background: #1f0a16; padding: 32px 32px 84px; }
+  header::before { content: ""; position: absolute; right: -120px; top: -260px; width: 660px; height: 660px; border-radius: 50%; background: var(--grad); filter: blur(95px); opacity: .55; pointer-events: none; }
+  header::after { content: "GET  POST  DELETE  {…}  200  201  429"; position: absolute; right: 40px; bottom: 26px; font: 600 14px var(--mono); letter-spacing: .25em; color: rgba(255,255,255,.12); pointer-events: none; white-space: nowrap; }
+  .hero { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .brand { display: flex; gap: 16px; align-items: center; }
+  .logo { width: 52px; height: 52px; border-radius: 15px; background: var(--grad); display: grid; place-items: center; box-shadow: 0 10px 30px rgba(225,29,116,.5); flex: none; }
+  .logo svg { width: 28px; height: 28px; }
+  h1 { font: 700 26px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; letter-spacing: -.01em; }
+  h1 .hl { background: linear-gradient(90deg, #ffc2d6, #ffd9c2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin: 4px 0 0; color: #e8c9d6; }
+  .steps { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .steps span { font-size: 12.5px; color: #fbe8f0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); padding: 4px 11px; border-radius: 99px; }
+  .steps b { color: #fff; margin-right: 4px; }
+  #mode { margin-left: auto; font-size: 13px; font-weight: 600; padding: 7px 14px 7px 12px; border-radius: 99px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; display: inline-flex; gap: 8px; align-items: center; }
+  #mode .dot { width: 9px; height: 9px; border-radius: 50%; background: #a7a2bd; }
+  #mode.ai .dot { background: #34d399; animation: pulse 2s infinite; }
+  #mode.demo .dot { background: #f59e0b; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 70%, 100% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } }
+
+  main { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(360px, .85fr) minmax(460px, 1.3fr); gap: 22px; padding: 0 32px 40px; max-width: 1480px; margin: -54px auto 0; align-items: start; }
+  @media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+  .col { display: grid; gap: 22px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); min-width: 0; }
+  .panel-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin: 0 0 14px; }
+  .panel-title .spacer { flex: 1; }
+  .num { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: #fff; background: var(--grad); flex: none; }
+  .meta { color: var(--muted); font-size: 13px; }
+  button, select, input, textarea { font: inherit; font-size: 14px; }
+  button { padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: transform .12s, border-color .15s, background .15s, box-shadow .15s; }
+  button:hover { border-color: #f2b8cd; background: #fff7fa; }
+  button:active { transform: translateY(1px); }
+  :focus-visible { outline: 3px solid rgba(225,29,116,.35); outline-offset: 2px; }
+  button svg { width: 16px; height: 16px; flex: none; }
+  button.primary { background: var(--grad); color: #fff; border: 0; font-weight: 650; box-shadow: 0 8px 22px rgba(225,29,116,.32); }
+  button.primary:hover { box-shadow: 0 10px 28px rgba(225,29,116,.45); }
+  button.big { width: 100%; justify-content: center; font-size: 16px; padding: 14px 18px; border-radius: 13px; }
+  button.big kbd { font: 12px/1 inherit; background: rgba(255,255,255,.2); padding: 4px 7px; border-radius: 6px; margin-left: 6px; font-weight: 500; }
+  button.small { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; }
+  button.danger:hover { border-color: #f9c6d3; color: var(--red); }
+  button:disabled { opacity: .55; cursor: default; transform: none; }
+  input[type=text], input[type=password], select { padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fffbfc; color: var(--ink); min-width: 0; }
+  input:focus, select:focus, textarea:focus { border-color: #eea5c0; outline: none; box-shadow: 0 0 0 4px rgba(225,29,116,.12); }
+  textarea#desc { width: 100%; min-height: 150px; resize: vertical; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; background: #fffbfc; color: var(--ink); line-height: 1.55; }
+  textarea#desc.json { font: 12.5px/1.5 var(--mono); background: var(--code-bg); color: var(--code-ink); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { font-size: 12.5px; padding: 5px 11px; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; }
+  .chip.json { font-family: var(--mono); font-size: 11.5px; }
+  .opts { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; margin-top: 16px; font-size: 14px; }
+  input[type=range] { accent-color: var(--rose); width: 100%; }
+  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #e7d6de; border-radius: 99px; transition: .2s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .switch input:checked + span { background: var(--rose); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:focus-visible + span { outline: 3px solid rgba(225,29,116,.35); outline-offset: 2px; }
+  details.key { margin-top: 14px; font-size: 14px; border: 1.5px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
+  details.key summary { cursor: pointer; font-weight: 600; color: var(--rose); }
+  details.key input { width: 100%; }
+
+  .progress { display: grid; gap: 6px; margin-top: 14px; }
+  .pstep { display: flex; gap: 10px; align-items: center; font-size: 13.5px; color: var(--muted); }
+  .pstep i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #ecd3dd; display: grid; place-items: center; font-style: normal; font-size: 11px; flex: none; }
+  .pstep.run { color: var(--ink); font-weight: 600; } .pstep.run i { border-color: var(--rose); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .pstep.done { color: var(--ink); } .pstep.done i { background: var(--green); border-color: var(--green); color: #fff; }
+  .pstep.fail i { background: var(--red); border-color: var(--red); color: #fff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .seg { display: inline-flex; background: #fbeef3; border-radius: 12px; padding: 4px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 7px 13px; border-radius: 9px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .seg button:hover { background: rgba(255,255,255,.7); color: var(--ink); }
+  .seg button[aria-selected=true] { background: #fff; color: var(--rose); box-shadow: 0 2px 8px rgba(190,24,93,.13); }
+  .seg .cnt { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #fbe0ea; color: var(--rose); }
+
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .badge { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
+  .badge.ok { background: #e3f6ee; color: #0b6b45; } .badge.fix { background: #fff3dc; color: #8a5300; } .badge.info { background: #fbe0ea; color: #9d174d; } .badge.warn { background: #fdecef; color: #8f1239; }
+  .base { font: 13px var(--mono); background: #fbeef3; padding: 3px 9px; border-radius: 8px; color: var(--berry); }
+  .fields { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 12px; }
+  .fields th, .fields td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .fields th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .fields code { font-family: var(--mono); font-size: 12.5px; }
+  .type { font: 600 11.5px var(--mono); padding: 2px 7px; border-radius: 6px; background: #f3eafb; color: #6b21a8; }
+  .type.ref { background: #e0ecff; color: var(--blue); } .type.enum { background: #fff2dc; color: #8a5300; }
+  .vals { font-size: 12px; color: var(--muted); }
+  .endpoints { display: grid; gap: 4px; margin-top: 14px; }
+  .ep { display: flex; gap: 8px; align-items: center; font: 12.5px var(--mono); padding: 5px 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .ep:hover { background: #fff5f9; border-color: var(--line); }
+  .m { font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 5px; min-width: 52px; text-align: center; }
+  .m.GET { background: #e0f2ea; color: #0b6b45; } .m.POST { background: #e0ecff; color: var(--blue); } .m.PATCH { background: #fff2dc; color: #8a5300; } .m.DELETE { background: #fde4ea; color: var(--red); }
+  .tablewrap { margin-top: 14px; overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 12px; }
+  table.data { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+  table.data th { position: sticky; top: 0; background: #fdf1f5; font-weight: 600; z-index: 1; }
+  table.data th, table.data td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+  table.data td.null { color: #c4aab6; font-style: italic; }
+  table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data tr.new td { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: #e3f6ee; } }
+  table.data .rowbtn { border: 0; background: none; padding: 0 4px; color: var(--muted); }
+  table.data .rowbtn:hover { color: var(--red); }
+
+  .pg { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; }
+  .pg input { font-family: var(--mono); font-size: 13px; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  textarea#body { width: 100%; min-height: 120px; margin-top: 10px; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; font: 12.5px/1.5 var(--mono); background: var(--code-bg); color: var(--code-ink); resize: vertical; }
+  .resp-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 8px; font-size: 13px; }
+  .status { font: 700 13px var(--mono); padding: 3px 10px; border-radius: 8px; }
+  .status.s2 { background: #e3f6ee; color: #0b6b45; } .status.s4 { background: #fff3dc; color: #8a5300; } .status.s5 { background: #fdecef; color: #8f1239; }
+  .hdr { font: 12px var(--mono); color: var(--muted); background: #fbf3f6; padding: 2px 8px; border-radius: 6px; }
+  pre.json { margin: 0; font: 12.5px/1.55 var(--mono); background: var(--code-bg); color: var(--code-ink); border-radius: 14px; padding: 14px 16px; overflow: auto; max-height: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .j-k { color: #ff9ec4; } .j-s { color: #b8f2c9; } .j-n { color: #ffd59e; } .j-b { color: #9ecbff; } .j-null { color: #c4aab6; }
+
+  .chaos-grid { display: grid; grid-template-columns: 120px 1fr 64px; gap: 10px 12px; align-items: center; font-size: 13.5px; margin-top: 12px; }
+  .chaos-grid output { font: 12.5px var(--mono); text-align: right; color: var(--berry); }
+  .errs { display: flex; gap: 14px; font-size: 13.5px; }
+  .errs label { display: flex; gap: 5px; align-items: center; } .errs input { accent-color: var(--rose); }
+  .chaos-off .chaos-grid, .chaos-off .errs { opacity: .45; }
+  .log { list-style: none; margin: 14px 0 0; padding: 0; max-height: 240px; overflow: auto; font: 12px var(--mono); display: grid; gap: 2px; }
+  .log li { display: grid; grid-template-columns: 62px 52px 1fr auto 44px; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; }
+  .log li:nth-child(odd) { background: #fdf6f9; }
+  .log .t { color: var(--muted); } .log .p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .c { color: var(--amber); font-size: 11px; } .log .ms { text-align: right; color: var(--muted); }
+  .placeholder { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .placeholder h3 { color: var(--ink); margin: 14px 0 6px; font-size: 17px; }
+  .placeholder p { max-width: 440px; margin: 0 auto; }
+  .glyph { font: 700 38px var(--mono); background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .notice { padding: 11px 14px; border-radius: 12px; font-size: 14px; margin-top: 12px; }
+  .notice.err { background: #fdecef; color: #8f1239; border: 1px solid #f9c6d3; }
+  .notice.warn { background: #fff6e1; color: #7a4a00; border: 1px solid #fbe0a6; }
+  .notice ul { margin: 6px 0 0; padding-left: 18px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 12px); background: #1f0a16; color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .fade { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  code { font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hero">
+    <div>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3"/><path d="M17 15l-2 3h4l-2 3"/></svg></div>
+        <div>
+          <h1>Instant Mock API <span class="hl">&amp; Fake Data Generator</span></h1>
+          <p>Describe your data in plain English: get realistic records and working REST endpoints in under a minute.</p>
+        </div>
+      </div>
+      <div class="steps" aria-hidden="true"><span><b>1</b>Describe 2–3 resources</span><span><b>2</b>Realistic records, no "test123"</span><span><b>3</b>GET · POST · PATCH · DELETE</span><span><b>★</b>Chaos Mode</span></div>
+    </div>
+    <span id="mode"><span class="dot"></span><span id="modetext">Checking…</span></span>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="panel" aria-label="Data model">
+      <div class="panel-title"><span class="num">1</span>Describe your data</div>
+      <textarea id="desc" spellcheck="true" aria-label="Data model description" placeholder="e.g. An inventory system with Products, Categories, and Suppliers. Products have a price, stock level and status (active, backordered, discontinued)…   — or paste a JSON schema"></textarea>
+      <div class="chips">
+        <span class="meta" style="align-self:center">Try:</span>
+        <button class="chip" type="button" data-text="An inventory system with Products, Categories, and Suppliers. Products have a price, stock level and a status (active, backordered, discontinued).">Inventory</button>
+        <button class="chip" type="button" data-text="A small veterinary clinic: Pets (species, breed, date of birth, owner contact), Vets, and Appointments with a reason, status and visit notes.">Vet clinic</button>
+        <button class="chip" type="button" data-text="A conference app with Speakers, Sessions (track, room, start time, level) and Attendee registrations with ticket type and check-in status.">Conference</button>
+        <button class="chip json" type="button" data-sample="shorthand.json">{ shorthand }</button>
+        <button class="chip json" type="button" data-sample="library.schema.json">{ JSON Schema }</button>
+      </div>
+      <div class="opts">
+        <label for="count">Records per resource: <b id="countOut">18</b></label>
+        <span></span>
+        <input type="range" id="count" min="5" max="30" value="18" aria-label="Records per resource" style="grid-column: 1 / -1">
+        <label for="edge">Include QA edge cases <span class="meta">(long names, accents, nulls, boundary values)</span></label>
+        <label class="switch"><input type="checkbox" id="edge" checked><span></span></label>
+      </div>
+      <details class="key" id="keybox">
+        <summary>API key (optional)</summary>
+        <p class="meta">If the server has no <code>ANTHROPIC_API_KEY</code>, paste one here. It's sent only to this local server and kept in this tab's session storage.</p>
+        <input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off">
+      </details>
+      <div class="row"><button class="primary big" id="go" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+        Generate mock API <kbd>Ctrl + Enter</kbd></button></div>
+      <div id="progress"></div>
+    </section>
+
+    <section class="panel chaos-off" id="chaosPanel" aria-label="Chaos Mode">
+      <div class="panel-title"><span class="num">★</span>Chaos Mode<span class="spacer"></span>
+        <label class="switch" title="Chaos Mode"><input type="checkbox" id="chaosOn" aria-label="Chaos Mode"><span></span></label></div>
+      <p class="meta" style="margin:0">Randomly slow down or fail requests to <code>/api/*</code>, to test loading spinners, retries and error states. Add <code>?_chaos=off</code> to skip it for one request.</p>
+      <div class="chaos-grid">
+        <label for="delayRate">Delay</label><input type="range" id="delayRate" min="0" max="100" step="5" value="50"><output id="delayRateOut">50%</output>
+        <label for="maxDelay">Up to</label><input type="range" id="maxDelay" min="500" max="5000" step="100" value="2000"><output id="maxDelayOut">2.0 s</output>
+        <label for="errorRate">Errors</label><input type="range" id="errorRate" min="0" max="100" step="5" value="20"><output id="errorRateOut">20%</output>
+      </div>
+      <div class="errs" style="margin-top:10px"><span class="meta">Error types:</span>
+        <label><input type="checkbox" data-err="500" checked> 500</label>
+        <label><input type="checkbox" data-err="429" checked> 429 + Retry-After</label>
+        <label><input type="checkbox" data-err="503"> 503</label>
+      </div>
+      <div class="panel-title" style="margin:18px 0 0;font-size:14px">Live request log<span class="spacer"></span><span class="meta" id="logCount"></span></div>
+      <ul class="log" id="log"><li class="meta" style="display:block">Requests to the mock API appear here, from this page or from your own frontend.</li></ul>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel" aria-label="Your mock API">
+      <div class="panel-title"><span class="num">2</span>Your mock API<span class="spacer"></span>
+        <span id="apiActions" hidden>
+          <button class="small" type="button" id="openapi" title="OpenAPI 3 spec for Postman, Swagger or codegen">OpenAPI</button>
+          <button class="small" type="button" id="export">db.json</button>
+          <button class="small danger" type="button" id="reset" title="Undo every POST/PATCH/DELETE">Reset data</button>
+        </span></div>
+      <div id="api"></div>
+    </section>
+
+    <section class="panel" aria-label="Request playground" id="pgPanel" hidden>
+      <div class="panel-title"><span class="num">3</span>Try requests</div>
+      <div class="pg">
+        <select id="method" aria-label="Method"><option>GET</option><option>POST</option><option>PATCH</option><option>DELETE</option></select>
+        <input type="text" id="path" value="/api/" aria-label="Path" spellcheck="false" autocomplete="off">
+        <button class="primary" type="button" id="send">Send</button>
+      </div>
+      <div class="quick" id="quick"></div>
+      <textarea id="body" spellcheck="false" aria-label="Request body (JSON)" hidden></textarea>
+      <div id="resp"></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+
+let S = null;            // server state: resources, counts, chaos, meta
+let data = {}, dataVersion = -1, current = null, lastResult = null, busy = false, newIds = new Set();
+let serverKey = false;
+
+// ---------- helpers
+async function api(path, body) {
+  const res = await fetch('/__/api/' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
+  if (!res.ok) { const e = new Error(d.error || `HTTP ${res.status}`); e.details = d.details; throw e; }
+  return d;
+}
+function highlight(json) {
+  return esc(json).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false)\b|\bnull\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g, (m, str, colon, bool) => {
+    if (str) return colon ? `<span class="j-k">${str}</span>${colon}` : `<span class="j-s">${str}</span>`;
+    if (bool) return `<span class="j-b">${m}</span>`;
+    if (m === 'null') return `<span class="j-null">null</span>`;
+    return `<span class="j-n">${m}</span>`;
+  });
+}
+const label = (r) => r.label;
+const sing = (r) => r.singular.replace(/_/g, ' ');
+
+// ---------- mode + key
+$('apikey').value = sessionStorage.getItem('apikey') || '';
+$('apikey').oninput = (e) => { sessionStorage.setItem('apikey', e.target.value.trim()); refreshMode(); };
+function refreshMode() {
+  const ai = serverKey || $('apikey').value.trim();
+  $('modetext').textContent = ai ? 'AI mode · Claude' : 'Demo mode · no API key';
+  $('mode').className = ai ? 'ai' : 'demo';
+}
+
+// ---------- input
+const desc = $('desc');
+const isJson = () => /^\s*[[{]/.test(desc.value);
+desc.addEventListener('input', () => desc.classList.toggle('json', isJson()));
+document.querySelectorAll('[data-text]').forEach(b => b.onclick = () => { desc.value = b.dataset.text; desc.classList.remove('json'); desc.focus(); });
+document.querySelectorAll('[data-sample]').forEach(b => b.onclick = async () => {
+  try { const r = await fetch('/samples/' + b.dataset.sample); if (!r.ok) throw 0; desc.value = await r.text(); desc.classList.add('json'); }
+  catch { toast('Could not load the sample.'); }
+});
+$('count').oninput = () => $('countOut').textContent = $('count').value;
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement !== $('body')) generate(); });
+$('go').onclick = generate;
+
+// ---------- generate: design -> records -> live
+function progress(steps) {
+  $('progress').innerHTML = `<div class="progress">${steps.map(s => `<div class="pstep ${s.state || ''}"><i>${s.state === 'done' ? '✓' : s.state === 'fail' ? '!' : ''}</i>${esc(s.text)}</div>`).join('')}</div>`;
+}
+async function generate() {
+  if (busy) return;
+  const input = desc.value.trim();
+  if (!input) { desc.focus(); return showNotice('Describe your data first, or pick an example.'); }
+  busy = true; $('go').disabled = true;
+  const ai = serverKey || $('apikey').value.trim();
+  const json = isJson();
+  const steps = [
+    { text: json ? 'Reading your JSON schema' : ai ? 'Claude is designing the data model' : 'Matching a demo template' , state: 'run' },
+    { text: `Generating ${$('count').value} records per resource` },
+    { text: 'Checking data quality (placeholders, types, references, variety)' },
+    { text: 'Starting the mock endpoints' },
+  ];
+  progress(steps);
+  try {
+    const design = await api('design', { input, api_key: $('apikey').value.trim() });
+    steps[0].state = 'done'; steps[0].text += ` · ${design.resources.length} resources`;
+    steps[1].state = 'run'; if (ai) steps[1].text = `Claude is writing ${design.resources.length * Number($('count').value)} records`; progress(steps);
+    const out = await api('generate', { resources: design.resources, count: Number($('count').value), edge_cases: $('edge').checked, description: json ? '' : input, api_key: $('apikey').value.trim() });
+    steps[1].state = 'done'; steps[2].state = 'done';
+    const q = out.quality;
+    steps[2].text = q.final.length ? `Data check: ${q.final.length} issue${q.final.length > 1 ? 's' : ''} left` : q.repaired ? `Data check: ${q.first.length} issue${q.first.length > 1 ? 's' : ''} found and fixed by Claude` : 'Data check passed';
+    steps[3].state = 'done'; steps[3].text = `Live at ${out.base_url}/api · ${((out.elapsed_ms) / 1000).toFixed(1)} s`;
+    progress(steps);
+    lastResult = { ...out, warnings: design.warnings, designMode: design.mode, notes: design.notes };
+    applyState(out); current = out.resources[0].name; dataVersion = -1; await refreshData(); renderApi(); setupPlayground(true);
+    toast('Mock API is live');
+  } catch (err) {
+    const i = steps.findIndex(s => s.state === 'run'); if (i >= 0) steps[i].state = 'fail';
+    progress(steps);
+    showNotice(err instanceof TypeError ? "Can't reach the local server. Is it still running?" : err.message, err.details);
+  } finally { busy = false; $('go').disabled = false; }
+}
+function showNotice(msg, details) {
+  $('progress').insertAdjacentHTML('beforeend', `<div class="notice err">${esc(msg)}${Array.isArray(details) && details.length ? `<ul>${details.slice(0, 6).map(d => `<li>${esc(d.field ? `${d.field}: ${d.message}` : JSON.stringify(d))}</li>`).join('')}</ul>` : ''}</div>`);
+}
+
+// ---------- state + data
+function applyState(st) {
+  S = st; serverKey = st.server_key; refreshMode();
+  if (!serverKey && !$('apikey').value) $('keybox').open = true;
+  syncChaos(st.chaos);
+  $('apiActions').hidden = $('pgPanel').hidden = !st.resources.length;
+}
+async function refreshData() {
+  if (!S?.resources.length) return;
+  try {
+    const d = await api('data');
+    if (d.version === dataVersion) return;
+    // highlight rows added since last refresh (POSTs from the playground or your own frontend)
+    if (dataVersion !== -1) for (const [name, rows] of Object.entries(d.data)) for (const r of rows) if (!(data[name] || []).some(x => x.id === r.id)) newIds.add(`${name}:${r.id}`);
+    data = d.data; dataVersion = d.version; renderApi();
+  } catch { /* server restarting: try again next tick */ }
+}
+
+function renderApi() {
+  if (!S?.resources.length) {
+    $('api').innerHTML = `<div class="placeholder"><div class="glyph">{ … }</div><h3>Your endpoints and live data appear here</h3>
+      <p>Describe a few resources, like <i>"Products, Categories and Suppliers"</i>, or paste a JSON schema. You'll get realistic records and a working REST API at <code>/api/…</code>.</p></div>`;
+    return;
+  }
+  const r = S.resources.find(x => x.name === current) || S.resources[0]; current = r.name;
+  const meta = S.meta || {}, q = (lastResult?.quality) || meta.quality;
+  const rows = data[r.name] || [];
+  let h = `<div class="badges">
+    <span class="base">${esc(S.base_url)}/api</span>
+    <span class="badge ${meta.mode === 'ai' ? 'info' : 'warn'}">${meta.mode === 'ai' ? 'Data by Claude' : '⚡ Demo data (no AI)'}</span>
+    ${q ? (q.final.length ? `<span class="badge fix" title="${esc(q.final.slice(0, 8).map(i => i.message).join('\n'))}">Data check: ${q.final.length} issue${q.final.length > 1 ? 's' : ''}</span>`
+          : q.repaired ? `<span class="badge fix" title="${esc(q.first.slice(0, 8).map(i => i.message).join('\n'))}">Data check: ${q.first.length} fixed by Claude ✓</span>` : '<span class="badge ok">Data check passed ✓</span>') : ''}
+    ${q && (q.fixes.references + q.fixes.selfRefs) ? `<span class="badge fix">${q.fixes.references + q.fixes.selfRefs} reference${q.fixes.references + q.fixes.selfRefs > 1 ? 's' : ''} repaired</span>` : ''}
+    ${lastResult?.usage ? `<span class="meta">${(lastResult.usage.input_tokens + lastResult.usage.output_tokens).toLocaleString()} tokens</span>` : ''}
+  </div>`;
+  if (lastResult?.warnings?.length) h += `<div class="notice warn" style="margin:0 0 12px">${lastResult.warnings.map(esc).join('<br>')}</div>`;
+  h += `<div class="seg" role="tablist">${S.resources.map(x => `<button type="button" role="tab" data-res="${x.name}" aria-selected="${x.name === r.name}">${esc(label(x))} <span class="cnt">${(data[x.name] || []).length}</span></button>`).join('')}</div>`;
+  if (r.description) h += `<p class="meta" style="margin:10px 0 0">${esc(r.description)}</p>`;
+  h += `<table class="fields"><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead><tbody>
+    <tr><td><code>id</code></td><td><span class="type">integer</span></td><td>auto</td><td class="vals">assigned by the server</td></tr>
+    ${r.fields.map(f => `<tr><td><code>${esc(f.name)}</code></td><td><span class="type ${f.type === 'ref' ? 'ref' : f.type === 'enum' ? 'enum' : ''}">${f.type === 'ref' ? '→ ' + esc(f.ref) : esc(f.type)}</span></td>
+      <td>${f.required ? 'yes' : '<span class="meta">optional</span>'}</td><td class="vals">${f.type === 'enum' ? esc(f.values.join(' · ')) : esc(f.description || '')}</td></tr>`).join('')}
+  </tbody></table>`;
+  const child = S.resources.find(x => x.fields.some(f => f.type === 'ref' && f.ref === r.name));
+  const refF = r.fields.find(f => f.type === 'ref');
+  const eps = [
+    ['GET', `/api/${r.name}`, `List ${label(r).toLowerCase()} (filter, ?q=, _sort, _page, _limit)`],
+    ['GET', `/api/${r.name}/1${refF ? `?_expand=${refF.name.replace(/(_id|Id)$/, '')}` : ''}`, refF ? `Get one, with its ${refF.name.replace(/(_id|Id)$/, '')} embedded` : `Get one ${sing(r)}`],
+    ...(child ? [['GET', `/api/${r.name}/1/${child.name}`, `${label(child)} of ${sing(r)} 1`]] : []),
+    ['POST', `/api/${r.name}`, `Create a ${sing(r)} (validated)`],
+    ['PATCH', `/api/${r.name}/1`, `Update fields of ${sing(r)} 1`],
+    ['DELETE', `/api/${r.name}/1`, `Delete (409 if others depend on it; ?cascade=true)`],
+  ];
+  h += `<div class="endpoints">${eps.map(([m, p, d]) => `<div class="ep" data-m="${m}" data-p="${esc(p)}" title="Try it"><span class="m ${m}">${m}</span><span>${esc(p)}</span><span class="meta" style="font-family:inherit;margin-left:auto">${esc(d)}</span></div>`).join('')}</div>`;
+  const cols = ['id', ...r.fields.map(f => f.name)];
+  h += `<div class="tablewrap"><table class="data"><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${rows.map(row => `<tr class="${newIds.has(`${r.name}:${row.id}`) ? 'new' : ''}">${cols.map(c => {
+      const v = row[c], f = r.fields.find(x => x.name === c);
+      if (v === null || v === undefined) return '<td class="null">null</td>';
+      const num = typeof v === 'number';
+      const text = typeof v === 'boolean' ? (v ? '✓ true' : '✗ false') : String(v);
+      return `<td class="${num ? 'num' : ''}" title="${esc(text)}">${f?.type === 'ref' ? `→ ${esc(text)}` : esc(text)}</td>`;
+    }).join('')}<td><button class="rowbtn" type="button" data-del="${row.id}" title="DELETE /api/${r.name}/${row.id}" aria-label="Delete ${esc(sing(r))} ${row.id}">✕</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="meta">No records (all deleted). Use Reset data to restore them.</td></tr>`}
+  </tbody></table></div>`;
+  $('api').innerHTML = h;
+  newIds.clear();
+  $('api').querySelectorAll('[data-res]').forEach(b => b.onclick = () => { current = b.dataset.res; renderApi(); setupPlayground(); });
+  $('api').querySelectorAll('.ep').forEach(e => e.onclick = () => { setRequest(e.dataset.m, e.dataset.p); $('pgPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+  $('api').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { setRequest('DELETE', `/api/${current}/${b.dataset.del}`); send(); });
+}
+
+// ---------- playground
+function sampleBody(r) {
+  const rows = data[r.name] || [];
+  const base = rows.length ? structuredClone(rows[Math.floor(Math.random() * rows.length)]) : {};
+  delete base.id;
+  for (const f of r.fields) if (!(f.name in base)) base[f.name] = f.type === 'ref' ? 1 : f.type === 'enum' ? f.values[0] : null;
+  const nameField = r.fields.find(f => /name|title/i.test(f.name) && ['string'].includes(f.type));
+  if (nameField && typeof base[nameField.name] === 'string') base[nameField.name] = `${base[nameField.name]} (copy)`;
+  return base;
+}
+function setRequest(method, path) {
+  $('method').value = method; $('path').value = path; onMethod();
+  if (method === 'PATCH') {
+    const r = S.resources.find(x => x.name === path.split('/')[2]);
+    const f = r?.fields.find(x => x.type === 'enum') || r?.fields.find(x => x.type === 'number' || x.type === 'integer') || r?.fields[0];
+    if (f) $('body').value = JSON.stringify({ [f.name]: f.type === 'enum' ? f.values[f.values.length - 1] : f.type === 'number' ? 42.5 : f.type === 'integer' ? 7 : 'Updated value' }, null, 2);
+  }
+}
+function onMethod() {
+  const m = $('method').value, needsBody = m === 'POST' || m === 'PATCH';
+  $('body').hidden = !needsBody;
+  if (m === 'POST') { const r = S.resources.find(x => x.name === $('path').value.split('/')[2]) || S.resources.find(x => x.name === current); $('body').value = JSON.stringify(sampleBody(r), null, 2); }
+}
+$('method').onchange = onMethod;
+function setupPlayground(fresh) {
+  if (!S?.resources.length) return;
+  const r = S.resources.find(x => x.name === current);
+  if (fresh || !$('path').value.startsWith(`/api/${r.name}`)) { $('method').value = 'GET'; $('path').value = `/api/${r.name}`; onMethod(); }
+  const refF = r.fields.find(f => f.type === 'ref'), enumF = r.fields.find(f => f.type === 'enum'), numF = r.fields.find(f => f.type === 'number');
+  const quick = [
+    ['List', 'GET', `/api/${r.name}`],
+    ['Page 2 of 5', 'GET', `/api/${r.name}?_page=2&_limit=5`],
+    ...(enumF ? [[`${enumF.name}=${enumF.values[0]}`, 'GET', `/api/${r.name}?${enumF.name}=${encodeURIComponent(enumF.values[0])}`]] : []),
+    ...(numF ? [[`Sort by ${numF.name} ↓`, 'GET', `/api/${r.name}?_sort=${numF.name}&_order=desc`]] : []),
+    ...(refF ? [[`Expand ${refF.name.replace(/(_id|Id)$/, '')}`, 'GET', `/api/${r.name}/1?_expand=${refF.name.replace(/(_id|Id)$/, '')}`]] : []),
+    ['Create', 'POST', `/api/${r.name}`],
+    ['Invalid create (422)', 'POST!', `/api/${r.name}`],
+    ['Get #9999 (404)', 'GET', `/api/${r.name}/9999`],
+  ];
+  $('quick').innerHTML = quick.map(([t, m, p], i) => `<button class="small" type="button" data-q="${i}">${esc(t)}</button>`).join('');
+  $('quick').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    const [, m, p] = quick[b.dataset.q];
+    if (m === 'POST!') { setRequest('POST', p); const f = r.fields.find(x => x.type === 'number' || x.type === 'integer'); const body = { [r.fields[0].name]: '' }; if (f) body[f.name] = 'not a number'; $('body').value = JSON.stringify(body, null, 2); }
+    else setRequest(m, p);
+    send();
+  });
+}
+$('send').onclick = send;
+$('path').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+async function send() {
+  const method = $('method').value, path = $('path').value.trim();
+  if (!path.startsWith('/api')) return toast('Paths start with /api/');
+  let body;
+  if (method === 'POST' || method === 'PATCH') {
+    try { body = JSON.stringify(JSON.parse($('body').value || '{}')); }
+    catch (e) { $('resp').innerHTML = `<div class="notice err">The body isn't valid JSON: ${esc(e.message)}</div>`; return; }
+  }
+  $('send').disabled = true;
+  $('resp').innerHTML = `<div class="resp-head"><span class="meta">Waiting for ${esc(method)} ${esc(path)}…</span></div>`;
+  const t0 = performance.now();
+  try {
+    const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body });
+    const ms = Math.round(performance.now() - t0);
+    const text = await res.text();
+    let pretty = text; try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    const hdrs = ['X-Total-Count', 'Location', 'X-Mock-Chaos', 'Retry-After'].filter(h => res.headers.get(h)).map(h => `<span class="hdr">${h}: ${esc(res.headers.get(h))}</span>`).join('');
+    const count = (() => { try { const j = JSON.parse(text); return Array.isArray(j) ? `${j.length} item${j.length === 1 ? '' : 's'}` : ''; } catch { return ''; } })();
+    $('resp').innerHTML = `<div class="resp-head fade"><span class="status s${String(res.status)[0]}">${res.status} ${esc(res.statusText)}</span><span class="meta">${ms} ms${count ? ' · ' + count : ''}</span>${hdrs}</div><pre class="json fade">${highlight(pretty)}</pre>`;
+    if (method !== 'GET') { await refreshData(); }
+  } catch (err) {
+    $('resp').innerHTML = `<div class="notice err">Request failed: ${esc(err.message)}</div>`;
+  } finally { $('send').disabled = false; }
+}
+
+// ---------- downloads + reset
+function download(url) { const a = Object.assign(document.createElement('a'), { href: url }); a.click(); }
+$('openapi').onclick = () => download('/__/api/openapi.json');
+$('export').onclick = () => download('/__/api/export');
+$('reset').onclick = async () => { try { applyState(await api('reset', {})); dataVersion = -1; await refreshData(); toast('Data restored to the generated set'); } catch (e) { toast(e.message); } };
+
+// ---------- chaos
+const chaosInputs = ['delayRate', 'maxDelay', 'errorRate'];
+function chaosOut() {
+  $('delayRateOut').textContent = $('delayRate').value + '%';
+  $('maxDelayOut').textContent = (Number($('maxDelay').value) / 1000).toFixed(1) + ' s';
+  $('errorRateOut').textContent = $('errorRate').value + '%';
+  $('chaosPanel').classList.toggle('chaos-off', !$('chaosOn').checked);
+}
+function syncChaos(c) {
+  if (!c) return;
+  $('chaosOn').checked = c.enabled; $('delayRate').value = c.delayRate; $('maxDelay').value = c.maxDelay; $('errorRate').value = c.errorRate;
+  document.querySelectorAll('[data-err]').forEach(x => x.checked = c.errors.includes(Number(x.dataset.err)));
+  chaosOut();
+}
+let chaosT;
+function pushChaos() {
+  chaosOut(); clearTimeout(chaosT);
+  chaosT = setTimeout(async () => {
+    try {
+      const c = await api('chaos', { enabled: $('chaosOn').checked, delayRate: +$('delayRate').value, minDelay: 500, maxDelay: Math.max(500, +$('maxDelay').value), errorRate: +$('errorRate').value, errors: [...document.querySelectorAll('[data-err]:checked')].map(x => +x.dataset.err) });
+      syncChaos(c);
+    } catch (e) { toast(e.message); }
+  }, 150);
+}
+$('chaosOn').onchange = () => { pushChaos(); toast($('chaosOn').checked ? 'Chaos Mode on: expect slow and failing requests' : 'Chaos Mode off'); };
+chaosInputs.forEach(id => $(id).oninput = pushChaos);
+document.querySelectorAll('[data-err]').forEach(x => x.onchange = pushChaos);
+
+// ---------- live log + data polling
+let logSeq = 0, logEntries = [];
+async function pollLog() {
+  try {
+    const d = await api('log?since=' + logSeq);
+    if (d.seq < logSeq) { logSeq = 0; logEntries = []; } // server restarted
+    if (d.entries.length) {
+      logEntries = [...d.entries.reverse(), ...logEntries].slice(0, 80); logSeq = d.seq;
+      $('log').innerHTML = logEntries.map(e => `<li><span class="t">${new Date(e.at).toLocaleTimeString([], { hour12: false })}</span><span class="m ${esc(e.method)}">${esc(e.method)}</span><span class="p" title="${esc(e.path)}">${esc(e.path)}</span><span><span class="status s${String(e.status)[0]}" style="font-size:11px;padding:1px 6px">${e.status}</span>${e.chaos ? ` <span class="c">${esc(e.chaos)}</span>` : ''}</span><span class="ms">${e.ms}ms</span></li>`).join('');
+      $('logCount').textContent = `${logSeq} request${logSeq === 1 ? '' : 's'}`;
+      if (d.entries.some(e => e.method !== 'GET' && e.status < 300)) refreshData();
+    }
+  } catch { /* offline: keep polling */ }
+}
+setInterval(pollLog, 1200);
+setInterval(refreshData, 4000); // catches changes made by other clients
+
+// ---------- start
+(async () => {
+  try {
+    const st = await api('state');
+    applyState(st);
+    if (st.resources.length) { current = st.resources[0].name; if (st.meta?.description) desc.value = st.meta.description; await refreshData(); setupPlayground(true); }
+    renderApi();
+  } catch { $('modetext').textContent = 'Server offline'; renderApi(); }
+})();
+</script>
+</body>
+</html>

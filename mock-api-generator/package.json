@@ -1,0 +1,14 @@
+{
+  "name": "mock-api-generator",
+  "version": "1.0.0",
+  "description": "Instant Mock API & Fake Data Generator: plain-English data model in, realistic records and working REST endpoints out (AI Build Challenge 05).",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}

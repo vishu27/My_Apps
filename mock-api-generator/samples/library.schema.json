@@ -1,0 +1,38 @@
+{
+  "$defs": {
+    "Author": {
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "nationality": { "type": "string" },
+        "birthDate": { "type": "string", "format": "date" },
+        "website": { "type": ["string", "null"], "format": "uri" }
+      },
+      "required": ["fullName", "nationality", "birthDate"]
+    },
+    "Book": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "isbn": { "type": "string" },
+        "genre": { "enum": ["fiction", "mystery", "science", "history", "biography", "poetry"] },
+        "pages": { "type": "integer" },
+        "publishedOn": { "type": "string", "format": "date" },
+        "authorId": { "type": "integer" }
+      },
+      "required": ["title", "isbn", "genre", "pages", "publishedOn", "authorId"]
+    },
+    "Loan": {
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "integer" },
+        "memberEmail": { "type": "string", "format": "email" },
+        "borrowedAt": { "type": "string", "format": "date-time" },
+        "dueDate": { "type": "string", "format": "date" },
+        "returnedAt": { "type": ["string", "null"], "format": "date-time" },
+        "status": { "enum": ["active", "returned", "overdue", "lost"] }
+      },
+      "required": ["bookId", "memberEmail", "borrowedAt", "dueDate", "status"]
+    }
+  }
+}

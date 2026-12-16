@@ -1,0 +1,5 @@
+{
+  "Restaurants": { "name": "string", "cuisine": "enum:italian|japanese|mexican|indian|vegan", "city": "string", "rating": "number", "website": "url?" },
+  "MenuItems": { "restaurantId": "ref:restaurants", "name": "string", "price": "number", "vegetarian": "boolean", "description": "text" },
+  "Reviews": { "restaurantId": "ref:restaurants", "author": "string", "stars": "integer", "comment": "text", "visitedOn": "date" }
+}
