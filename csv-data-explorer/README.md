@@ -73,6 +73,10 @@ Every fix is listed in the UI under "automatic clean-ups applied".
 | Mixed date formats in one column (`2024-01-05`, `22/05/2024`, `Jun 20, 2024`) | Converted to `YYYY-MM-DD`. Day-first or month-first is decided from the values (a day > 12). Ambiguous columns are reported |
 | `" pending "` vs `"Pending"` | Spaces trimmed. Values that differ only in capitalisation are flagged, and the prompt tells Claude to match case-insensitively |
 | Codes with leading zeros (`00123`) | Kept as text so the zeros aren't lost |
+| Long numeric IDs (16+ digits, such as order, card or phone numbers) | Kept as text, because a number can't store them exactly |
+| Excel's default "CSV" export (Windows-1252, not UTF-8) | Detected and decoded so `£`, `€` and `é` survive |
+| Very long text cells | Clipped in the prompt and the table (the full value shows on hover) |
+| Result text starting with `=`, `+`, `-`, `@` | Prefixed with `'` in downloaded CSVs so Excel won't run it as a formula |
 | Ragged rows, blank or duplicate headers, BOM, `;` or tab separators | Padded or trimmed, given unique snake_case names, BOM stripped, separator auto-detected |
 | Empty file, header only, over 5 MB, 100k rows or 100 columns | Clear error message |
 

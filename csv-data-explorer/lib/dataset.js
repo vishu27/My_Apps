@@ -10,6 +10,10 @@ import crypto from "node:crypto";
 
 const TMP = path.join(os.tmpdir(), "csv-data-explorer");
 fs.mkdirSync(TMP, { recursive: true });
+// Remove databases left behind by an earlier run that was killed (files still in use are skipped).
+for (const f of fs.readdirSync(TMP)) if (f.endsWith(".db")) { try { fs.unlinkSync(path.join(TMP, f)); } catch {} }
+
+const clip = (v, n = 80) => (typeof v === "string" && v.length > n ? v.slice(0, n - 1) + "…" : v);
 
 export const TABLE = "data";
 const MAX_DATASETS = 5;
@@ -28,13 +32,19 @@ export function createDataset(name, parsed) {
     w.exec("BEGIN");
     for (const r of parsed.rows) ins.run(...r);
     w.exec("COMMIT");
-  } finally { w.close(); }
+  } catch (err) {
+    w.close(); try { fs.unlinkSync(file); } catch {} // don't leave a half-written file behind
+    throw err;
+  }
+  w.close();
 
   // 2) query phase: read-only connection. Even a query that slipped past the guard can't write.
   const db = new DatabaseSync(file, { readOnly: true });
   const ds = { id, db, file, name, columns: parsed.columns, rowCount: parsed.rows.length, notes: parsed.notes };
   ds.profile = profileColumns(ds);
   ds.preview = db.prepare(`SELECT * FROM ${TABLE} LIMIT 5`).all().map((r) => ({ ...r }));
+  // Same 5 rows for the prompt, with long text clipped.
+  ds.promptRows = ds.preview.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, clip(v, 120)])));
 
   datasets.set(id, ds);
   while (datasets.size > MAX_DATASETS) dropDataset(datasets.keys().next().value);
@@ -61,7 +71,7 @@ function profileColumns(ds) {
     if (c.type === "TEXT") {
       p.top_values = ds.db.prepare(
         `SELECT ${col} AS v, COUNT(*) AS n FROM ${TABLE} WHERE ${col} IS NOT NULL GROUP BY ${col} ORDER BY n DESC, v LIMIT 8`
-      ).all().map((r) => r.v);
+      ).all().map((r) => clip(r.v)); // long free-text values would bloat the prompt
     } else {
       const r = q(`SELECT MIN(${col}) AS lo, MAX(${col}) AS hi${c.type !== "DATE" ? `, AVG(${col}) AS avg` : ""} FROM ${TABLE}`);
       p.min = r.lo; p.max = r.hi;
@@ -76,12 +86,31 @@ function profileColumns(ds) {
 const FORBIDDEN = /\b(insert|update|delete|drop|alter|create|replace\s+into|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release|load_extension|writefile|readfile)\b/i;
 
 // Remove string literals, quoted identifiers and comments so keyword checks only see SQL code.
+// A single left-to-right scan, so a quote inside a comment (or "--" inside a string) can't hide code.
 function stripLiterals(sql) {
-  return sql
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/"(?:[^"]|"")*"/g, '""')
-    .replace(/--[^\n]*/g, " ")
-    .replace(/\/\*[\s\S]*?\*\//g, " ");
+  let out = "";
+  for (let i = 0; i < sql.length; ) {
+    const c = sql[i], two = sql.slice(i, i + 2);
+    if (two === "--") { const j = sql.indexOf("\n", i); i = j < 0 ? sql.length : j; out += " "; continue; }
+    if (two === "/*") {
+      const j = sql.indexOf("*/", i + 2);
+      if (j < 0) throw new Error("Unterminated comment in the query.");
+      i = j + 2; out += " "; continue;
+    }
+    const close = c === "'" ? "'" : c === '"' ? '"' : c === "`" ? "`" : c === "[" ? "]" : null;
+    if (close) {
+      let j = i + 1;
+      for (;;) {
+        j = sql.indexOf(close, j);
+        if (j < 0) throw new Error("Unterminated quote in the query.");
+        if (close !== "]" && sql[j + 1] === close) { j += 2; continue; } // '' or "" escape
+        break;
+      }
+      out += c === "'" ? "''" : '""'; i = j + 1; continue;
+    }
+    out += c; i++;
+  }
+  return out;
 }
 
 export function guardSql(sql) {

@@ -24,7 +24,7 @@ const SAMPLES_DIR = path.join(HERE, "samples");
 const PORT = Number(process.env.PORT) || 8788;
 const MODEL = "claude-opus-5-5";
 const MAX_FILE_CHARS = 5_000_000;
-const MAX_BODY_BYTES = 8_000_000;
+const MAX_BODY_BYTES = 14_000_000; // a 5 MB CSV can nearly double in size once JSON-escaped
 const MAX_ATTEMPTS = 2; // first try + one self-correction
 
 // ------------------------------------------------------------------ prompts
@@ -104,7 +104,7 @@ function contextBlock(ds) {
 ${cols.join("\n")}
 </table>
 <sample_rows>
-${ds.preview.map((r) => JSON.stringify(r)).join("\n")}
+${ds.promptRows.map((r) => JSON.stringify(r)).join("\n")}
 </sample_rows>`;
 }
 
@@ -182,20 +182,26 @@ async function askClaude(ds, question, history, apiKey) {
   if (lastError) throw new UserError(422, `Couldn't build a working query for that question (${lastError}). Try rephrasing it.`);
 
   // Second, cheaper call: a plain-English takeaway grounded in the actual rows.
+  // If it fails (rate limit, network), still return the rows: they are the real answer.
   const shown = result.rows.slice(0, 40).map((r) => JSON.stringify(r).slice(0, 600));
-  const { response: tr, text: takeaway } = await callClaude(client, {
-    max_tokens: 3000,
-    system: TAKEAWAY_SYSTEM,
-    output_config: { effort: "low" },
-    messages: [{
-      role: "user",
-      content: `Question: ${question}\nWhat was computed: ${plan.approach}\nRows matched: ${result.total}${result.total > shown.length ? ` (first ${shown.length} shown)` : ""}\nColumns: ${result.columns.join(", ")}\n<rows>\n${shown.join("\n") || "(no rows)"}\n</rows>`,
-    }],
-  });
-  addUsage(usage, tr.usage);
-
-  // The UI shows plain text, so drop any stray markdown emphasis the model adds.
-  const plain = takeaway.replace(/\*\*|__|`/g, "").replace(/^#+\s*/gm, "").trim();
+  let plain;
+  try {
+    const { response: tr, text: takeaway } = await callClaude(client, {
+      max_tokens: 3000,
+      system: TAKEAWAY_SYSTEM,
+      output_config: { effort: "low" },
+      messages: [{
+        role: "user",
+        content: `Question: ${question}\nWhat was computed: ${plan.approach}\nRows matched: ${result.total}${result.total > shown.length ? ` (first ${shown.length} shown)` : ""}\nColumns: ${result.columns.join(", ")}\n<rows>\n${shown.join("\n") || "(no rows)"}\n</rows>`,
+      }],
+    });
+    addUsage(usage, tr.usage);
+    // The UI shows plain text, so drop any stray markdown emphasis the model adds.
+    plain = takeaway.replace(/\*\*|__|`/g, "").replace(/^#+\s*/gm, "").trim();
+  } catch (err) {
+    console.log(`  takeaway failed: ${err.message}`);
+    plain = `${result.total} row(s) matched. (The written summary couldn't be generated: ${err.message})`;
+  }
   return { mode: "ai", answerable: true, approach: plan.approach, chart: plan.chart, takeaway: plain, ...result, usage, attempts };
 }
 
@@ -207,7 +213,8 @@ function askHeuristic(ds, question) {
   const mentions = (p) => [p.name, p.header].some((n) => q.includes(words(n))) ||
     words(p.name).split(" ").some((w) => w.length > 3 && new RegExp(`\\b${w}`).test(q));
   const nums = ds.profile.filter((p) => p.type === "INTEGER" || p.type === "REAL");
-  const cats = ds.profile.filter((p) => p.type === "TEXT" && p.distinct <= 50);
+  // Grouping columns: few distinct values, and not a unique ID column.
+  const cats = ds.profile.filter((p) => p.type === "TEXT" && p.distinct <= 30 && p.distinct < ds.rowCount);
   const dates = ds.profile.filter((p) => p.type === "DATE");
   const num = nums.find(mentions);
   const cat = cats.find(mentions);
@@ -218,7 +225,11 @@ function askHeuristic(ds, question) {
   let sql, approach, chart = { type: "none", x: "", y: "", title: "" };
 
   const date = dates[0];
-  if (num && date && /\b(trend|over time|by month|per month|monthly)\b/.test(q)) {
+  const anyCol = ds.profile.find(mentions);
+  if (anyCol && /\b(missing|empty|blank|null)\b/.test(q)) {
+    sql = `SELECT * FROM ${TABLE} WHERE ${qi(anyCol.name)} IS NULL`;
+    approach = `Rows where ${anyCol.header} is empty.`;
+  } else if (num && date && /\b(trend|over time|by month|per month|monthly)\b/.test(q)) {
     const fn = agg === "AVG" ? "AVG" : "SUM";
     sql = `SELECT strftime('%Y-%m', ${qi(date.name)}) AS month, ROUND(${fn}(${qi(num.name)}), 2) AS value FROM ${TABLE} WHERE ${qi(date.name)} IS NOT NULL GROUP BY month ORDER BY month`;
     approach = `${fn === "AVG" ? "Average" : "Total"} ${num.header} for each month.`;

@@ -77,6 +77,8 @@ export function parseNumber(raw) {
   const pct = s.endsWith("%"); if (pct) s = s.slice(0, -1);
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");
   if (!/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+  // More than 15 digits can't be stored exactly as a number (long IDs, card or phone numbers): keep as text.
+  if (s.replace(/^0+|\..*$|e.*$/gi, "").length > 15) return null;
   const n = Number(s);
   return Number.isFinite(n) ? (neg ? -n : n) : null;
 }

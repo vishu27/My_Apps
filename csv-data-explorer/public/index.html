@@ -96,6 +96,7 @@
   .tbl-wrap { border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: 440px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { max-width: 320px; overflow: hidden; text-overflow: ellipsis; } /* long text: full value on hover */
   th { position: sticky; top: 0; background: #f3f9fa; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); z-index: 1; }
   td.n { text-align: right; font-variant-numeric: tabular-nums; }
   td.null { color: #b3c2c6; font-style: italic; }
@@ -224,7 +225,9 @@ const I = {
   dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (v) => typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : v;
+// Small whole numbers (years like 2024, IDs, counts) without a thousands separator; others grouped.
+const fmt = (v) => typeof v !== 'number' ? v
+  : Number.isInteger(v) && Math.abs(v) < 10000 ? String(v) : v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
 
 // ---------- mode badge + key
@@ -268,9 +271,16 @@ function readFile(f) {
   if (f.size > 5_000_000) return upError('That file is over 5 MB. This tool is for small CSVs.');
   if (f.size === 0) return upError('That file is empty.');
   const r = new FileReader();
-  r.onload = () => upload(f.name, String(r.result));
+  r.onload = () => {
+    // Excel's plain "CSV" export is Windows-1252, not UTF-8: decoding it as UTF-8 turns £/€/é into "�".
+    const bytes = new Uint8Array(r.result);
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { text = new TextDecoder('windows-1252').decode(bytes); toast('File read as Windows-1252 (Excel) encoding'); }
+    upload(f.name, text);
+  };
   r.onerror = () => upError('Could not read that file.');
-  r.readAsText(f);
+  r.readAsArrayBuffer(f);
 }
 
 async function upload(name, text) {
@@ -285,14 +295,15 @@ async function upload(name, text) {
     $('question').disabled = false; $('askBtn').disabled = false; $('question').focus();
     toast(`Loaded ${name}`);
   } catch (err) {
-    renderDrop();
+    if (ds) renderDataset(); else renderDrop(); // a failed new upload keeps the file already loaded
     upError(err instanceof TypeError ? "Can't reach the local server. Is it still running?" : err.message);
   }
 }
 
 function cellHtml(v, isNum) {
   if (v === null || v === undefined) return '<td class="null">empty</td>';
-  return `<td${isNum ? ' class="n"' : ''}>${esc(fmt(v))}</td>`;
+  const s = String(fmt(v));
+  return `<td${isNum ? ' class="n"' : ''}${s.length > 60 ? ` title="${esc(s.slice(0, 1000))}"` : ''}>${esc(s)}</td>`;
 }
 function tableHtml(columns, rows, numericCols) {
   return `<div class="tbl-wrap"><table><thead><tr>${columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
@@ -369,7 +380,7 @@ function renderAnswer(card, question, d) {
       <p>${esc(d.approach || '')}</p><pre class="sql">${esc(d.sql)}</pre></details>
     <div class="res-head"><b>${d.total.toLocaleString()} result row${d.total === 1 ? '' : 's'}</b>${d.truncated ? `<span class="meta">· showing first ${d.rows.length}</span>` : ''}<span class="spacer"></span>
       <button class="small" type="button" data-act="sql">${I.copy}Copy SQL</button>
-      <button class="small" type="button" data-act="csv">${I.dl}Download results</button></div>
+      <button class="small" type="button" data-act="csv">${I.dl}${d.truncated ? `Download first ${d.rows.length} rows` : 'Download results'}</button></div>
     ${d.rows.length ? tableHtml(d.columns, d.rows, new Set()) : '<p class="meta">No rows matched.</p>'}
     <div class="foot"><span class="pill">${esc(d.model)}</span><span class="pill">${(d.elapsed_ms / 1000).toFixed(1)} s</span>${d.usage ? `<span class="pill">${(d.usage.input_tokens + d.usage.output_tokens).toLocaleString()} tokens</span>` : ''}</div>`;
   card.innerHTML = html;
@@ -382,7 +393,12 @@ async function copy(text, msg) {
   catch { toast('Copy failed - select the text and copy it manually.'); }
 }
 function downloadCsv(columns, rows, question) {
-  const q = (v) => v === null || v === undefined ? '' : /[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const q = (v) => {
+    if (v === null || v === undefined) return '';
+    // Text starting with = + - @ would run as a formula when opened in Excel, so prefix it with '.
+    let s = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
   const text = [columns.map(q).join(','), ...rows.map(r => columns.map(c => q(r[c])).join(','))].join('\r\n');
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })),
     download: (question.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'results') + '.csv' });
