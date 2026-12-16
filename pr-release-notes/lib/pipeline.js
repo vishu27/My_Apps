@@ -26,7 +26,7 @@ export async function prepare({ diff, filename, repo, mode, count, base } = {}) 
   if (!parsed.files.length && !commits.length) {
     throw new UserError(400, "That doesn't look like git diff output or a commit list. Try: git diff main...your-branch");
   }
-  const secrets = redactSecrets(parsed.files); // before anything is shown or sent anywhere
+  const secrets = redactSecrets(parsed.files, commits); // before anything is shown or sent anywhere
   const risks = findRisks(parsed.files, secrets);
   return { source, files: parsed.files, commits, risks, secrets, totals: parsed.totals };
 }
@@ -38,7 +38,7 @@ export function overview(p) {
     files: p.files.map(({ path, oldPath, status, additions, deletions, binary, noise }) => ({ path, oldPath, status, additions, deletions, binary, noise })),
     commits: p.commits.map(({ sha, subject, author, date }) => ({ sha, subject, author, date })),
     risks: p.risks,
-    secrets: p.secrets.filter((s) => s.added).map(({ file, kind }) => ({ file, kind })),
+    secrets: p.secrets.filter((s) => s.added || s.file.startsWith("commit ")).map(({ file, kind }) => ({ file, kind })),
   };
 }
 

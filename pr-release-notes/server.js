@@ -17,7 +17,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, "public");
 const SAMPLES_DIR = path.join(HERE, "samples");
 const PORT = Number(process.env.PORT) || 8790;
-const MAX_BODY_BYTES = 6_000_000;
+const MAX_BODY_BYTES = 12_000_000; // a 5 MB diff grows when JSON-escaped (quotes, \n, non-ASCII); the 5 MB diff limit is checked after parsing
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".diff": "text/plain; charset=utf-8", ".patch": "text/plain; charset=utf-8" };
 const str = (v) => (typeof v === "string" ? v : "");

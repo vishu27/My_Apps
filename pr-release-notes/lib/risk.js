@@ -3,11 +3,30 @@
 
 const R = (level, category, reason) => ({ level, category, reason });
 
+// Real SQL shape (two keywords in the right order), so UI text like `Select ${n} items` or
+// "where are you" doesn't count.
+const SQLISH = /\bSELECT\b[\s\S]*\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\s+[\w."]+\s+SET\b|\bDELETE\s+FROM\b|\bWHERE\s+[\w."]+\s*(=|<|>|!=|\bIN\b|\bLIKE\b)/i;
+function sqlBuiltFromStrings(line) {
+  // template literal with ${...} (sql`...` tagged templates parameterise, so they're fine)
+  for (const m of line.matchAll(/([\w$.]*)`([^`]*)(`|$)/g)) {
+    if (!/(^|\.)sql$/i.test(m[1]) && m[2].includes("${") && SQLISH.test(m[2])) return true;
+  }
+  // "..." + value, value + "...", "..." % value, "...".format(...), f"...{value}..."
+  for (const m of line.matchAll(/(\bf)?(["'])((?:\\.|(?!\2).)*)\2/g)) {
+    if (!SQLISH.test(m[3])) continue;
+    const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length);
+    if (/^\s*(\+\s*[\w$(]|%\s*[\w(]|\.format\()/.test(after) || /[\w$)\]]\s*\+\s*$/.test(before)) return true;
+    if (m[1] && /\{[^}]+\}/.test(m[3])) return true;
+  }
+  return false;
+}
+
 // Rules on the file path.
 const PATH_RULES = [
   [/(^|\/)\.env(\.[\w-]+)?$|(^|\/)[\w-]*\.env$/i, R("high", "Secrets & environment", "Environment file changed: check no real secrets are committed and every environment gets the new variables.")],
   [/\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)(id_rsa|id_ed25519)|credentials|secrets?\.(json|ya?ml|toml)$/i, R("high", "Secrets & environment", "Key or credentials file in the diff.")],
-  [/(^|\/)(auth|authentication|authorization|login|session|sessions|oauth|sso|jwt|permissions?|rbac|acl|security|middleware\/auth)[\w.-]*(\/|$)|(auth|login|session|token|password|permission)[\w-]*\.\w+$/i, R("high", "Authentication & access", "Authentication / session / permission code changed.")],
+  // "auth" but not "author(s)/AuthorCard" (authorization is fine); "token" but not "tokenizer".
+  [/(^|\/)(auth(?!or(?!i[sz]ation))|login|sessions?|oauth|sso|jwt|permissions?|rbac|acl|security)[\w.-]*(\/|$)|(auth(?!or(?!i[sz]ation))|login|session|token(?!i[sz])|password|permission)[\w-]*\.\w+$/i, R("high", "Authentication & access", "Authentication / session / permission code changed.")],
   [/(^|\/)(migrations?|db\/migrate|alembic|flyway|liquibase)\/|\.sql$|schema\.prisma$|(^|\/)schema\.rb$/i, R("medium", "Database", "Database schema or migration: check it's reversible and safe on existing data.")],
   [/(^|\/)config\/(database|db)\.|database\.(ya?ml|json|js|ts)$|knexfile|ormconfig|sequelize|typeorm\.config/i, R("medium", "Database", "Database connection settings changed.")],
   [/(^|\/)\.github\/workflows\/|\.gitlab-ci\.yml$|azure-pipelines|Jenkinsfile|\.circleci\//i, R("medium", "CI / deployment", "CI/CD pipeline changed: it can affect releases and has access to deploy secrets.")],
@@ -25,9 +44,10 @@ const CODE_RULES = [
   [/rejectUnauthorized\s*:\s*false|verify\s*=\s*False|InsecureSkipVerify\s*:\s*true|CURLOPT_SSL_VERIFYPEER\s*,\s*(0|false)/i, R("high", "Security", "TLS certificate checking is turned off.")],
   [/Access-Control-Allow-Origin["']?\s*[:,]\s*["']\*|origin\s*:\s*["']\*["']|cors\(\s*\)/i, R("medium", "Security", "CORS opened to every origin.")],
   [/sameSite\s*[:=]\s*["']?(none|lax)|httpOnly\s*[:=]\s*false|secure\s*[:=]\s*false/i, R("medium", "Authentication & access", "Cookie security attributes were relaxed.")],
-  [/\b(eval|exec)\s*\(|new Function\s*\(|child_process|subprocess\.\w+\(.*shell\s*=\s*True|os\.system\(/i, R("high", "Security", "Dynamic code or shell execution added.")],
+  // Bare eval()/exec() (not `regex.exec(...)` or `db.exec(...)`), Function constructor, shell calls.
+  [/(?<![\w.$])(eval|exec)\s*\(|new Function\s*\(|child_process|subprocess\.\w+\(.*shell\s*=\s*True|os\.system\(/i, R("high", "Security", "Dynamic code or shell execution added.")],
   [/dangerouslySetInnerHTML|\.innerHTML\s*=|v-html=|\|\s*safe\b|mark_safe\(/i, R("medium", "Security", "Raw HTML rendering: check the input is escaped (XSS).")],
-  [/(SELECT|INSERT|UPDATE|DELETE)\b[^;]*["'`]\s*\+\s*\w|\$\{[^}]+\}[^`]*\b(WHERE|VALUES)\b|f["'][^"']*\b(SELECT|WHERE)\b[^"']*\{/i, R("high", "Security", "SQL built by string concatenation (SQL injection risk).")],
+  [{ test: sqlBuiltFromStrings }, R("high", "Security", "SQL built by string concatenation (SQL injection risk).")],
   [/\b(maxAge|expiresIn|ttl|timeout)\b.*\b(days?|DAYS|7\s*\*\s*24|\d{6,})/i, R("low", "Authentication & access", "Session / token lifetime changed.")],
   [/@(PermitAll|AllowAnonymous)|permission_classes\s*=\s*\[\s*AllowAny|skip_before_action\s+:authenticate|\brequireLogin\b.*removed/i, R("high", "Authentication & access", "An endpoint is now reachable without signing in.")],
 ];
@@ -51,19 +71,21 @@ export function findRisks(files, secretFindings = []) {
     if (f.noise && !/package-lock|yarn\.lock|pnpm-lock/.test(f.path)) continue;
     // Test files don't ship: only the code rules (e.g. a committed secret) apply to them.
     const isTest = /(^|\/)(tests?|__tests__|spec|specs)\/|\.(test|spec)\.\w+$|_test\.\w+$|(^|\/)test_\w+\.py$/i.test(f.path);
+    // Docs and sample data (README, *.md, *.diff fixtures) talk ABOUT code: only secret checks apply.
+    const isDoc = /\.(md|mdx|markdown|txt|rst|adoc|diff|patch|log|csv|tsv)$/i.test(f.path);
     for (const [re, rule] of PATH_RULES) {
-      if (isTest && rule.category !== "Secrets & environment") continue;
+      if ((isTest || isDoc) && rule.category !== "Secrets & environment") continue;
       if (rule.category === "Payments" && /\.sql$/i.test(f.path)) continue;
       if (re.test(f.path) || (f.oldPath && re.test(f.oldPath))) add(f.path, rule);
     }
     const added = f.hunks.filter((l) => l[0] === "+");
     const removed = f.hunks.filter((l) => l[0] === "-");
-    for (const [re, rule] of CODE_RULES) {
+    for (const [re, rule] of isDoc ? [] : CODE_RULES) {
       const hit = added.find((l) => re.test(l));
       if (hit) add(f.path, rule, `"${hit.slice(1).trim().slice(0, 70)}"`);
     }
     // A login check that disappears is worse than one that's added.
-    const authGone = removed.some((l) => /\b(requireLogin|requireAuth|isAuthenticated|login_required|@Authorize|authenticate)\b/.test(l))
+    const authGone = !isDoc && removed.some((l) => /\b(requireLogin|requireAuth|isAuthenticated|login_required|@Authorize|authenticate)\b/.test(l))
       && !added.some((l) => /\b(requireLogin|requireAuth|isAuthenticated|login_required|@Authorize|authenticate)\b/.test(l));
     if (authGone) add(f.path, R("high", "Authentication & access", "A sign-in check was removed."));
     if (f.status === "deleted" && !f.noise) add(f.path, R("low", "Removed code", "File deleted: check nothing still uses it."));

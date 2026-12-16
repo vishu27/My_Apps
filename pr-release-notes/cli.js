@@ -38,6 +38,8 @@ const { values: a } = parseArgs({
   },
 });
 if (a.help || (!a.repo && !a.diff)) { console.log(HELP); process.exit(a.help ? 0 : 1); }
+if (!["end_users", "product_managers"].includes(a.audience)) { console.error(`--audience must be end_users or product_managers (got "${a.audience}")`); process.exit(1); }
+if (a.repo && a.diff) { console.error("Use either --repo or --diff, not both."); process.exit(1); }
 
 const readStdin = async () => { const chunks = []; for await (const c of process.stdin) chunks.push(c); return Buffer.concat(chunks).toString("utf8"); };
 const ICON = { high: "\x1b[31m●\x1b[0m HIGH  ", medium: "\x1b[33m●\x1b[0m MEDIUM", low: "\x1b[90m●\x1b[0m LOW   " };

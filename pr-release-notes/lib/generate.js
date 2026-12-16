@@ -140,13 +140,18 @@ const JARGON = ["api", "endpoint", "refactor", "null", "undefined", "regex", "co
   "pipeline", "ci", "rounding mode", "half-up", "truncate", "truncation"];
 const JARGON_RE = new RegExp(`\\b(${JARGON.map((w) => w.replace(/[-\s]/g, "[-\\s]")).join("|")})(s|es|d|ed|ing)?\\b`, "gi");
 
+// Product names that look like camelCase but are everyday words for readers.
+const BRANDS = /^(i(Phone|Pad|Pod|OS|PadOS|Cloud|Tunes|Message|Mac)|macOS|watchOS|tvOS|visionOS|e(Bay|SIM|Book|Books|Reader)|youTube)s?$/;
+
 export function findJargon(rn) {
   const text = [rn.headline, rn.intro, ...rn.items.flatMap((i) => [i.title, i.description, i.who_benefits]), ...rn.heads_up].join("\n");
   const hits = new Set();
   for (const m of text.matchAll(JARGON_RE)) hits.add(m[0].toLowerCase());
   for (const m of text.matchAll(/`[^`]+`/g)) hits.add(m[0]);                                    // code spans
   for (const m of text.matchAll(/\b[\w-]+\.(js|ts|py|sql|json|ya?ml|env|java|cs|rb|go|md)\b/gi)) hits.add(m[0]); // file names
-  for (const m of text.matchAll(/\b[a-z]+[A-Z][A-Za-z]+\b|\b[a-z]+_[a-z_]+\b/g)) hits.add(m[0]);  // camelCase / snake_case
+  for (const m of text.matchAll(/\b[a-z]+[A-Z][A-Za-z]+\b|\b[a-z]+_[a-z_]+\b/g)) {               // camelCase / snake_case
+    if (!BRANDS.test(m[0])) hits.add(m[0]);                                                      // ...but iPhone, macOS are plain words
+  }
   return [...hits];
 }
 
@@ -195,8 +200,14 @@ export async function generateWithClaude(input, { apiKey, audience = "end_users"
     messages.push({ role: "assistant", content: first.content });
     messages.push({ role: "user", content: `Your description is incomplete: ${gaps.join("; ")}.
 Return the complete pull-request description again with every section filled in. Keep what_changed brief.` });
-    const second = await callJson(client, usage, { system: PR_SYSTEM, schema: PR_SCHEMA, messages });
-    return { pr: second.data, repaired: gaps };
+    try {
+      const second = await callJson(client, usage, { system: PR_SYSTEM, schema: PR_SCHEMA, messages });
+      // keep the repair only if it actually has fewer gaps
+      return prGaps(second.data, input).length <= gaps.length ? { pr: second.data, repaired: gaps } : { pr: first.data, repaired: [] };
+    } catch (err) {
+      if (err instanceof UserError && err.status === 401) throw err;
+      return { pr: first.data, repaired: [], repairFailed: err.message };
+    }
   })();
 
   const rnTask = (async () => {
@@ -208,8 +219,15 @@ Return the complete pull-request description again with every section filled in.
     messages.push({ role: "assistant", content: first.content });
     messages.push({ role: "user", content: `These words are jargon for ${AUDIENCES[audience].label.toLowerCase()}: ${firstHits.map((h) => `"${h}"`).join(", ")}.
 Rewrite the release notes without them: say what the reader experiences instead. Keep every fact; return the complete notes.` });
-    const second = await callJson(client, usage, { system: RN_SYSTEM(audience), schema: RN_SCHEMA, messages });
-    return { rn: second.data, jargon: { first: firstHits, final: findJargon(second.data), rewritten: true } };
+    try {
+      const second = await callJson(client, usage, { system: RN_SYSTEM(audience), schema: RN_SCHEMA, messages });
+      const finalHits = findJargon(second.data);
+      if (finalHits.length > firstHits.length) return { rn: first.data, jargon: { first: firstHits, final: firstHits, rewritten: false } };
+      return { rn: second.data, jargon: { first: firstHits, final: finalHits, rewritten: true } };
+    } catch (err) {
+      if (err instanceof UserError && err.status === 401) throw err;
+      return { rn: first.data, jargon: { first: firstHits, final: firstHits, rewritten: false } };
+    }
   })();
 
   const [pr, rn] = await Promise.all([prTask, rnTask]);
@@ -245,7 +263,8 @@ export function generateHeuristic({ files, commits, risks }, { audience = "end_u
     const m = c.subject.match(/^(\w+)(\([^)]*\))?!?:\s*(.+)$/);
     return m ? { type: m[1].toLowerCase(), text: m[3] } : { type: "", text: c.subject };
   });
-  const title = conv.length === 1 ? commits[0].subject.slice(0, 72) : `Update ${files.length} file${files.length > 1 ? "s" : ""}${conv[0] ? `: ${conv[0].text}` : ""}`.slice(0, 72);
+  const what = files.length ? `${files.length} file${files.length === 1 ? "" : "s"}` : `${commits.length} commit${commits.length === 1 ? "" : "s"}`;
+  const title = conv.length === 1 ? commits[0].subject.slice(0, 72) : `Update ${what}${conv[0] ? `: ${conv[0].text}` : ""}`.slice(0, 72);
   const qa = [
     ...[...areas.keys()].filter((a) => !/test/i.test(a)).slice(0, 5).map((a) => ({ step: `Use the parts of the product that rely on \`${a}\``, expected: "They behave as before, plus the intended change" })),
     ...[...new Set(risks.filter((r) => r.level === "high").map((r) => r.category))].map((c) => ({ step: `Review the ${c.toLowerCase()} changes with a second reviewer`, expected: "Signed off before merge" })),
@@ -263,7 +282,7 @@ export function generateHeuristic({ files, commits, risks }, { audience = "end_u
     mode: "demo", model: "heuristic-demo",
     pr: {
       title,
-      summary: `Demo mode: a structural summary of ${files.length} changed file(s). Add an API key for a real description.`,
+      summary: `Demo mode: a structural summary of ${what}. Add an API key for a real description.`,
       what_changed: [...areas].map(([area, changes]) => ({ area, changes })),
       why_it_matters: commits.length ? commits.slice(0, 4).map((c) => c.subject) : ["Demo mode can't infer intent without commit messages (author to confirm)."],
       qa_checklist: qa.length ? qa : [{ step: "Exercise the changed feature end to end", expected: "Works as intended" }],

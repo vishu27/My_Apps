@@ -125,6 +125,33 @@ The re-run had 10 QA steps and 9 risk notes.
 - An oneline commit list alone parses as 2 commits and 0 files.
 - A cross-site Origin gets **403**, `text/plain` POST gets **415**, and a foreign Host header gets **403**.
 
+## Bug review (second pass)
+
+Every bug below was first reproduced with a probe script, then fixed and re-probed. All 21 probes pass.
+
+| Area | Bug | Fix |
+|---|---|---|
+| Parser | The format-patch signature line `-- ` counted as a deleted line | Hunks are read by their `@@ -a,b +c,d @@` line counts |
+| Parser | A removed `--- note` followed by an added `+++ note` (for example SQL comments) was read as a new file | Same: inside a hunk, every line is content |
+| Parser | Pasted diffs whose empty context lines lost their leading space ended the hunk early | An empty line inside a hunk counts as context |
+| Parser | `diff.mnemonicPrefix` paths (`i/` `w/`), `noprefix` and quoted non-ASCII paths (`caf\303\251.txt`) came out wrong | Prefixes are stripped as a pair, C-style escapes decoded; repo reads force `--src-prefix=a/ --dst-prefix=b/` |
+| Parser | `git log --oneline --graph` lists weren't recognised | Graph characters before the hash are allowed |
+| Secrets | Normal code (`token = req.headers.authorization`, `password: hashPassword(x)`) was flagged and **redacted**, hiding code from the AI and showing a false red warning | In source files only quoted literals count; unquoted values only in `.env`/ini/yaml/config files |
+| Secrets | Secrets in commit messages were sent unredacted | Commit subjects and bodies are masked too |
+| Risks | `AuthorCard.tsx`, `authors/`, `tokenizer.py` flagged as auth code; `regex.exec(...)` flagged as shell execution | Tighter path rules; `exec(`/`eval(` only when bare |
+| Risks | ``WHERE id = ${id}`` (the classic injection) was missed, while plain text like `` `Select ${n} items` `` could be flagged | SQL check needs real SQL shape; ``sql`...` `` tagged templates are treated as safe |
+| Risks | README/PROMPTS/`*.diff` fixtures were flagged for the SQL or "checkout" words they mention (7 false flags on the real My_Apps repo) | Docs and sample data are only checked for secrets |
+| Merge | A note about `index.js` could attach to the wrong `index.js`; a note with no file matched every rule; a confirmed file lost its second rule category | Path-boundary matching, ambiguity check, all categories folded into one entry, file-less notes shown as "(whole change)" |
+| Jargon | "iPhone", "iPad", "macOS", "iCloud" counted as camelCase jargon, forcing a pointless rewrite | Brand-name allowlist |
+| AI calls | A failed repair or rewrite turn threw away a good first answer | The first answer is kept, and a rewrite is only used if it's better |
+| Git | "Uncommitted changes" ignored **new untracked files** | Untracked files are added as new-file diffs (inside the repo only, no symlinks, 256 KB cap, binary detected) |
+| Git | A wrong base branch only said "unknown branch" | The error lists the branches that exist |
+| Git | With merges, the commit log and the diff covered different ranges | The log uses the same `HEAD~n..HEAD` range |
+| UI | Changing commits/mode/base left a stale overview | The overview refreshes on change |
+| Server/CLI | A JSON-escaped diff under 5 MB could exceed the 6 MB body limit; a bad `--audience` was silently ignored | 12 MB body limit (the 5 MB diff limit still applies); clear CLI errors |
+
+After the fixes, a real AI run on the guest-checkout sample (product managers) took 33 s. Its risk notes merged onto the right files, the jargon check caught "commit" and the rewrite came back clean, and the completeness check passed.
+
 ## Limits
 
 - The AI sees a compacted diff: very large changes rely on file names and commit messages for omitted files.

@@ -8,38 +8,43 @@ const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ")
 //   ai:        Claude found something the rules missed
 //   rule:      demo mode (no AI): the rule alone
 //   dismissed: AI mode, a rule fired but Claude judged it a false positive
+// Claude may write "`src/x.js`", "./src/x.js", "b/src/x.js" or "src\x.js".
+const normPath = (p) => String(p ?? "").trim().replace(/^[`"']+|[`"']+$/g, "").replace(/\\/g, "/").replace(/^\.\//, "").replace(/^[ab]\//, "");
+// Same file: equal, or one is a path-suffix of the other ("checkout.js" ~ "src/checkout/checkout.js").
+const samePath = (a, b) => !!a && !!b && (a === b || a.endsWith("/" + b) || b.endsWith("/" + a));
+
 export function mergeRisks(rules = [], notes = [], aiMode = false) {
-  const used = new Set();
-  const out = rules.map((r) => {
-    const i = notes.findIndex((n, idx) => !used.has(idx) && (n.file === r.file || r.file.endsWith(n.file) || n.file.endsWith(r.file)));
-    if (i >= 0) {
-      used.add(i);
-      const n = notes[i];
-      return { file: r.file, level: n.level, categories: [r.category], rule_reasons: r.reasons, ai_reason: n.reason, reviewer_focus: n.reviewer_focus, source: "both" };
+  const ns = notes.map((n) => ({ ...n, file: normPath(n.file) }));
+  const ruleFiles = [...new Set(rules.map((r) => r.file))];
+  // A short name ("index.js") only counts when it points at exactly one flagged file.
+  const target = (n) => { const hits = ruleFiles.filter((f) => samePath(f, n.file)); return hits.length === 1 ? hits[0] : ruleFiles.find((f) => f === n.file); };
+  const notesFor = new Map(), used = new Set();
+  ns.forEach((n, i) => { const f = target(n); if (f) { used.add(i); notesFor.set(f, [...(notesFor.get(f) || []), n]); } });
+
+  const out = ruleFiles.map((file) => {
+    const rs = rules.filter((r) => r.file === file);
+    const entry = {
+      file, categories: [...new Set(rs.map((r) => r.category))], rule_reasons: rs.flatMap((r) => r.reasons),
+      level: rs.reduce((l, r) => (LEVEL[r.level] > LEVEL[l] ? r.level : l), "low"),
+    };
+    const fileNotes = notesFor.get(file);
+    if (fileNotes) {
+      // Claude's judgement sets the level (it may downgrade e.g. a placeholder-only .env.example).
+      return { ...entry, level: fileNotes.reduce((l, n) => (LEVEL[n.level] > LEVEL[l] ? n.level : l), "low"),
+        ai_reason: fileNotes.map((n) => n.reason).join(" "), reviewer_focus: fileNotes.map((n) => n.reviewer_focus).filter(Boolean).join(" "), source: "both" };
     }
-    return { file: r.file, level: r.level, categories: [r.category], rule_reasons: r.reasons, source: aiMode ? "dismissed" : "rule", dismissed: aiMode };
+    return { ...entry, source: aiMode ? "dismissed" : "rule", dismissed: aiMode };
   });
-  // Several rules on one file share Claude's single note: fold them together.
-  const byFile = new Map();
-  for (const r of out) {
-    const key = `${r.file}\u0000${r.dismissed ? 1 : 0}`;
-    const cur = byFile.get(key);
-    if (!cur) { byFile.set(key, r); continue; }
-    cur.categories.push(...r.categories.filter((c) => !cur.categories.includes(c)));
-    cur.rule_reasons.push(...r.rule_reasons);
-    if (LEVEL[r.level] > LEVEL[cur.level]) cur.level = r.level;
-    cur.ai_reason ||= r.ai_reason; cur.reviewer_focus ||= r.reviewer_focus;
-    if (r.source === "both") cur.source = "both";
-  }
-  notes.forEach((n, i) => {
+  // Things Claude found that the rules missed (one entry per file). A note with no file is about the whole change.
+  const extra = new Map();
+  ns.forEach((n, i) => {
     if (used.has(i)) return;
-    const existing = [...byFile.values()].find((r) => !r.dismissed && r.file === n.file);
-    if (existing) { existing.ai_reason ||= n.reason; existing.reviewer_focus ||= n.reviewer_focus; return; }
-    byFile.set(`${n.file}\u0000ai${i}`, { file: n.file, level: n.level, categories: [], rule_reasons: [], ai_reason: n.reason, reviewer_focus: n.reviewer_focus, source: "ai" });
+    const file = n.file || "(whole change)";
+    const cur = extra.get(file);
+    if (!cur) extra.set(file, { file, level: n.level, categories: [], rule_reasons: [], ai_reason: n.reason, reviewer_focus: n.reviewer_focus, source: "ai" });
+    else { cur.ai_reason += " " + n.reason; cur.reviewer_focus = [cur.reviewer_focus, n.reviewer_focus].filter(Boolean).join(" "); if (LEVEL[n.level] > LEVEL[cur.level]) cur.level = n.level; }
   });
-  // A file Claude confirmed shouldn't also appear as dismissed.
-  const confirmed = new Set([...byFile.values()].filter((r) => !r.dismissed).map((r) => r.file));
-  return [...byFile.values()].filter((r) => !(r.dismissed && confirmed.has(r.file)))
+  return [...out, ...extra.values()]
     .sort((a, b) => (a.dismissed ? 1 : 0) - (b.dismissed ? 1 : 0) || LEVEL[b.level] - LEVEL[a.level] || a.file.localeCompare(b.file));
 }
 

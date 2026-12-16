@@ -52,12 +52,39 @@ export async function resolveRepo(input) {
  *       "branch"       everything on the current branch since it left `base` (base...HEAD)
  *       "uncommitted"  working-tree changes against HEAD
  */
+// `git diff HEAD` leaves out files git doesn't track yet, but new files are part of "my changes".
+// Read them directly (inside the repo only, no symlinks, size-capped) and write them as "new file" diffs.
+const MAX_UNTRACKED = 100, MAX_UNTRACKED_BYTES = 256 * 1024;
+async function untrackedAsDiff(repo) {
+  const list = (await git(repo, ["ls-files", "--others", "--exclude-standard", "-z"])).split("\0").filter(Boolean);
+  const parts = [];
+  for (const rel of list.slice(0, MAX_UNTRACKED)) {
+    const abs = path.resolve(repo, rel);
+    if (!abs.startsWith(repo + path.sep) || /[\r\n]/.test(rel)) continue;
+    const st = await fs.lstat(abs).catch(() => null);
+    if (!st?.isFile()) continue;
+    const head = `diff --git a/${rel} b/${rel}\nnew file mode 100644\n`;
+    if (st.size > MAX_UNTRACKED_BYTES) { parts.push(`${head}Binary files /dev/null and b/${rel} differ\n`); continue; } // too big to show: listed only
+    const buf = await fs.readFile(abs).catch(() => null);
+    if (!buf) continue;
+    if (buf.subarray(0, 8000).includes(0)) { parts.push(`${head}Binary files /dev/null and b/${rel} differ\n`); continue; }
+    const text = buf.toString("utf8");
+    if (!text) { parts.push(head); continue; }
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
+    const noEol = lines[lines.length - 1] !== "";
+    if (!noEol) lines.pop();
+    parts.push(`${head}--- /dev/null\n+++ b/${rel}\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => "+" + l).join("\n")}\n${noEol ? "\\ No newline at end of file\n" : ""}`);
+  }
+  return { text: parts.join(""), count: parts.length };
+}
+
 export async function readRepo(input, { mode = "commits", count = 3, base = "main" } = {}) {
   const repo = await resolveRepo(input);
   const branch = (await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => "HEAD\n")).trim();
   const total = Number((await git(repo, ["rev-list", "--count", "HEAD"]).catch(() => "0")).trim());
-  const DIFF = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M"];
-  const LOG = ["log", "--no-color", "--date=short", "--format=%h%x1f%an%x1f%ad%x1f%s%x1f%b%x1e"];
+  // Fixed a/ b/ prefixes whatever the user's diff.noprefix / diff.mnemonicPrefix settings are.
+  const DIFF = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M", "--src-prefix=a/", "--dst-prefix=b/"];
+  const LOG = ["log", "--no-color", "--no-show-signature", "--date=short", "--format=%h%x1f%an%x1f%ad%x1f%s%x1f%b%x1e"];
   let range, diffArgs, logArgs;
 
   if (mode === "uncommitted") {
@@ -77,10 +104,24 @@ export async function readRepo(input, { mode = "commits", count = 3, base = "mai
     const from = n >= total ? EMPTY_TREE : `HEAD~${n}`; // the whole history if n covers it
     range = n >= total ? `all ${total} commits` : `last ${n} commit${n > 1 ? "s" : ""}`;
     diffArgs = [...DIFF, from, "HEAD"];
-    logArgs = [...LOG, "-n", String(n)];
+    // Same range as the diff (with merges, HEAD~n..HEAD includes the merged commits too).
+    logArgs = n >= total ? [...LOG, "-n", "200"] : [...LOG, `HEAD~${n}..HEAD`, "-n", "200"];
   }
 
-  const [diff, log] = await Promise.all([git(repo, diffArgs), logArgs ? git(repo, logArgs) : ""]);
+  let diff, log;
+  try {
+    [diff, log] = await Promise.all([git(repo, diffArgs), logArgs ? git(repo, logArgs) : ""]);
+  } catch (err) {
+    if (mode === "branch" && /doesn't know that branch/.test(err.message)) {
+      const refs = (await git(repo, ["for-each-ref", "--count=12", "--format=%(refname:short)", "refs/heads", "refs/remotes"]).catch(() => "")).split("\n").filter((r) => r && !r.endsWith("/HEAD"));
+      throw new GitError(`There's no branch called "${base}" in this repository.${refs.length ? ` Branches: ${refs.join(", ")}` : ""}`);
+    }
+    throw err;
+  }
+  if (mode === "uncommitted") {
+    const extra = await untrackedAsDiff(repo);
+    if (extra.count) { diff += (diff && !diff.endsWith("\n") ? "\n" : "") + extra.text; range = `uncommitted changes (incl. ${extra.count} new untracked file${extra.count > 1 ? "s" : ""})`; }
+  }
   const commits = log.split("\x1e").map((r) => r.trim()).filter(Boolean).map((r) => {
     const [sha, author, date, subject, body] = r.split("\x1f");
     return { sha, author, date, subject, body: (body || "").trim() };
