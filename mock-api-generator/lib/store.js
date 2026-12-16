@@ -27,21 +27,20 @@ export class Store {
   }
   find(name, id) {
     const r = this.resource(name);
-    const n = Number(id);
-    const row = Number.isInteger(n) ? this.data[name].find((x) => x.id === n) : null;
+    const row = /^[1-9]\d{0,8}$/.test(String(id)) ? this.data[name].find((x) => x.id === Number(id)) : null; // not "0x1", "1.0", " 1"
     if (!row) throw new UserError(404, `${r.singular.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())} #${id} not found.`);
     return { r, row };
   }
 
   // GET /api/:resource?field=value&field_gte=..&field_lte=..&field_like=..&q=..&_sort=&_order=&_page=&_limit=&_expand=
-  list(name, query) {
+  list(name, query, rows = null) {
     const r = this.resource(name);
-    let rows = this.data[name];
+    rows = rows || this.data[name];
     const fields = new Map(r.fields.map((f) => [f.name, f]));
     fields.set("id", { name: "id", type: "integer" });
     for (const [key, raw] of query) {
       if (key.startsWith("_") || key === "q") continue;
-      const m = key.match(/^(.+?)(_gte|_lte|_ne|_like)?$/);
+      const m = fields.has(key) ? [key, key, ""] : key.match(/^(.+?)(_gte|_lte|_ne|_like)?$/); // exact field name wins (e.g. "time_ne")
       const f = fields.get(m[1]);
       if (!f) throw new UserError(400, `Unknown filter "${key}". Fields: id, ${r.fields.map((x) => x.name).join(", ")}.`);
       const op = m[2] || "";
@@ -64,7 +63,14 @@ export class Store {
     if (sort) {
       if (!fields.has(sort)) throw new UserError(400, `Can't sort by "${sort}".`);
       const dir = /^desc$/i.test(query.get("_order") || "") ? -1 : 1;
-      rows = [...rows].sort((a, b) => (a[sort] === b[sort] ? 0 : a[sort] === null ? 1 : b[sort] === null ? -1 : a[sort] > b[sort] ? dir : -dir));
+      rows = [...rows].sort((a, b) => {
+        const x = a[sort] ?? null, y = b[sort] ?? null;
+        if (x === y) return 0;
+        if (x === null) return 1; // nulls last in both directions
+        if (y === null) return -1;
+        if (typeof x === "string" && typeof y === "string") return dir * collator.compare(x, y); // "apple" < "Banana"
+        return x > y ? dir : -dir;
+      });
     }
     const total = rows.length;
     const limit = query.has("_limit") ? clampInt(query.get("_limit"), 1, 1000, "_limit") : null;
@@ -77,13 +83,14 @@ export class Store {
   get(name, id, query) { const { r, row } = this.find(name, id); return this.expand(r, row, query?.getAll("_expand") || []); }
 
   // /api/categories/3/products -> products whose ref to categories is 3
+  // Every ref to the parent counts (messages with senderId OR recipientId = 1).
   children(parentName, id, childName, query) {
-    this.find(parentName, id);
+    const { row: parent } = this.find(parentName, id);
     const child = this.resource(childName);
-    const f = child.fields.find((x) => x.type === "ref" && x.ref === parentName);
-    if (!f) throw new UserError(404, `${child.label} don't reference ${parentName}.`);
-    const q = new URLSearchParams(query); q.set(f.name, id);
-    return this.list(childName, q);
+    const refs = child.fields.filter((x) => x.type === "ref" && x.ref === parentName);
+    if (!refs.length) throw new UserError(404, `${child.label} don't reference ${parentName}.`);
+    const rows = this.data[childName].filter((c) => refs.some((f) => c[f.name] === parent.id) && !(childName === parentName && c.id === parent.id));
+    return this.list(childName, query, rows);
   }
 
   // _expand=category (or categoryId) embeds the referenced record.
@@ -93,7 +100,7 @@ export class Store {
     for (const w of wanted.flatMap((x) => x.split(","))) {
       const f = r.fields.find((x) => x.type === "ref" && (x.name === w || x.name.replace(/(_id|Id)$/, "") === w || singular(x.ref) === w));
       if (!f) throw new UserError(400, `Can't expand "${w}": it isn't a reference field of ${r.name}.`);
-      out[f.name.replace(/(_id|Id)$/, "") || singular(f.ref)] = this.data[f.ref].find((x) => x.id === row[f.name]) || null;
+      out[expandKey(r, f)] = this.data[f.ref].find((x) => x.id === row[f.name]) || null;
     }
     return out;
   }
@@ -121,6 +128,15 @@ export class Store {
     const row = { id: this.nextId[name]++ };
     for (const f of r.fields) row[f.name] = body[f.name] ?? null;
     this.data[name].push(row); this.version++;
+    return row;
+  }
+
+  // PUT: full replacement (every required field must be sent); omitted optional fields become null.
+  replace(name, id, body) {
+    const { r, row } = this.find(name, id);
+    this.validate(r, body);
+    for (const f of r.fields) row[f.name] = body[f.name] ?? null;
+    this.version++;
     return row;
   }
 
@@ -161,10 +177,20 @@ export class Store {
   }
 }
 
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+// Where _expand puts the parent: "categoryId" -> "category". Never over a real field (a ref named "category",
+// or a separate "category" text field): then "categoryRecord".
+function expandKey(r, f) {
+  const taken = new Set(r.fields.map((x) => x.name));
+  const stem = f.name.replace(/(_id|Id)$/, "");
+  return [stem, singular(f.ref), `${stem}Record`].find((k) => k && !taken.has(k)) || `_${f.name}`;
+}
+
 function coerce(f, raw) {
+  if (raw === "null") return null; // ?discontinuedAt=null, ?price=null
   if (["integer", "number", "ref"].includes(f.type)) { const n = Number(raw); if (Number.isNaN(n)) throw new UserError(400, `Filter ${f.name} needs a number.`); return n; }
   if (f.type === "boolean") return /^(true|1|yes)$/i.test(raw);
-  if (raw === "null") return null;
   return raw;
 }
 const same = (v, want) => (typeof v === "string" && typeof want === "string" ? v.toLowerCase() === want.toLowerCase() : v === want);

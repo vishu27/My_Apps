@@ -306,6 +306,7 @@ async function generate() {
   const input = desc.value.trim();
   if (!input) { desc.focus(); return showNotice('Describe your data first, or pick an example.'); }
   busy = true; $('go').disabled = true;
+  const t0 = performance.now();
   const ai = serverKey || $('apikey').value.trim();
   const json = isJson();
   const steps = [
@@ -323,7 +324,7 @@ async function generate() {
     steps[1].state = 'done'; steps[2].state = 'done';
     const q = out.quality;
     steps[2].text = q.final.length ? `Data check: ${q.final.length} issue${q.final.length > 1 ? 's' : ''} left` : q.repaired ? `Data check: ${q.first.length} issue${q.first.length > 1 ? 's' : ''} found and fixed by Claude` : 'Data check passed';
-    steps[3].state = 'done'; steps[3].text = `Live at ${out.base_url}/api · ${((out.elapsed_ms) / 1000).toFixed(1)} s`;
+    steps[3].state = 'done'; steps[3].text = `Live at ${out.base_url}/api · ${((performance.now() - t0) / 1000).toFixed(1)} s total`;
     progress(steps);
     lastResult = { ...out, warnings: design.warnings, designMode: design.mode, notes: design.notes };
     applyState(out); current = out.resources[0].name; dataVersion = -1; await refreshData(); renderApi(); setupPlayground(true);
@@ -402,7 +403,12 @@ function renderApi() {
       return `<td class="${num ? 'num' : ''}" title="${esc(text)}">${f?.type === 'ref' ? `→ ${esc(text)}` : esc(text)}</td>`;
     }).join('')}<td><button class="rowbtn" type="button" data-del="${row.id}" title="DELETE /api/${r.name}/${row.id}" aria-label="Delete ${esc(sing(r))} ${row.id}">✕</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="meta">No records (all deleted). Use Reset data to restore them.</td></tr>`}
   </tbody></table></div>`;
+  // Background refreshes rebuild the panel: keep the table where the user scrolled it (same resource only).
+  const oldWrap = $('api').querySelector('.tablewrap');
+  const keep = oldWrap && renderApi.shown === r.name ? [oldWrap.scrollTop, oldWrap.scrollLeft] : null;
   $('api').innerHTML = h;
+  renderApi.shown = r.name;
+  if (keep) { const w = $('api').querySelector('.tablewrap'); w.scrollTop = keep[0]; w.scrollLeft = keep[1]; }
   newIds.clear();
   $('api').querySelectorAll('[data-res]').forEach(b => b.onclick = () => { current = b.dataset.res; renderApi(); setupPlayground(); });
   $('api').querySelectorAll('.ep').forEach(e => e.onclick = () => { setRequest(e.dataset.m, e.dataset.p); $('pgPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
@@ -414,7 +420,11 @@ function sampleBody(r) {
   const rows = data[r.name] || [];
   const base = rows.length ? structuredClone(rows[Math.floor(Math.random() * rows.length)]) : {};
   delete base.id;
-  for (const f of r.fields) if (!(f.name in base)) base[f.name] = f.type === 'ref' ? 1 : f.type === 'enum' ? f.values[0] : null;
+  // No rows to copy (all deleted)? Fill each field with a valid value of its type, refs pointing at an existing parent.
+  const today = new Date().toISOString();
+  const defaults = (f) => ({ string: `New ${f.name}`, text: `Notes about this ${sing(r)}.`, integer: 1, number: 9.99, boolean: true, date: today.slice(0, 10), datetime: today.slice(0, 19) + 'Z',
+    email: 'new.contact@example.com', url: 'https://example.com/new', enum: f.values?.[0], ref: (data[f.ref] || [])[0]?.id ?? 1 })[f.type] ?? null;
+  for (const f of r.fields) if (!(f.name in base)) base[f.name] = f.required || !rows.length ? defaults(f) : null;
   const nameField = r.fields.find(f => /name|title/i.test(f.name) && ['string'].includes(f.type));
   if (nameField && typeof base[nameField.name] === 'string') base[nameField.name] = `${base[nameField.name]} (copy)`;
   return base;

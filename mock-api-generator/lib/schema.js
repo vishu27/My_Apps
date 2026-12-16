@@ -15,7 +15,7 @@ export const TYPES = ["string", "text", "integer", "number", "boolean", "date", 
 export const LIMITS = { resources: 4, fields: 20, enumValues: 20, minRecords: 5, maxRecords: 30 };
 
 // ---------------------------------------------------------------- names
-const IRREGULAR = { person: "people", child: "children", man: "men", woman: "women", mouse: "mice", goose: "geese", criterion: "criteria", datum: "data", medium: "media", status: "statuses", analysis: "analyses" };
+const IRREGULAR = { bus: "buses", quiz: "quizzes", person: "people", child: "children", man: "men", woman: "women", mouse: "mice", goose: "geese", criterion: "criteria", datum: "data", medium: "media", status: "statuses", analysis: "analyses" };
 const IRREGULAR_REV = Object.fromEntries(Object.entries(IRREGULAR).map(([s, p]) => [p, s]));
 const UNCOUNTABLE = new Set(["equipment", "information", "news", "series", "species", "inventory", "staff", "feedback", "software", "data", "media"]);
 
@@ -33,7 +33,7 @@ export function singular(w) {
   if (UNCOUNTABLE.has(l)) return l;
   if (IRREGULAR_REV[l]) return IRREGULAR_REV[l];
   if (/ies$/.test(l)) return l.slice(0, -3) + "y";
-  if (/(ses|xes|zes|ches|shes)$/.test(l) && !/(ase|use|ise|ose)s$/.test(l)) return l.slice(0, -2);
+  if (/(sses|xes|zes|ches|shes)$/.test(l)) return l.slice(0, -2); // addresses, boxes, matches (but courses -> course)
   if (/ss$/.test(l)) return l;
   if (/s$/.test(l)) return l.slice(0, -1);
   return l;
@@ -43,7 +43,7 @@ export function slug(s) {
   return String(s).trim().replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
 }
 const titleCase = (s) => s.split(/[_\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
+const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]{0,40}$/; // no leading "_": those are query options (_sort, _page...)
 // "category_id" / "categoryId" / "category" -> "category"
 const refStem = (f) => f.replace(/(_id|Id|ID)$/, "").replace(/_/g, "").toLowerCase();
 
@@ -60,7 +60,7 @@ function typeFromWord(word) {
   if (/^(email|e-mail)$/.test(w)) return { type: "email" };
   if (/^(url|uri|link|website)$/.test(w)) return { type: "url" };
   let m;
-  if ((m = w.match(/^(?:enum|oneof)\s*[:(]\s*(.+?)\)?$/))) return { type: "enum", values: m[1].split(/[|,]/).map((v) => v.trim()).filter(Boolean) };
+  if ((m = String(word).trim().match(/^(?:enum|oneof)\s*[:(]\s*(.+?)\)?$/i))) return { type: "enum", values: m[1].split(/[|,]/).map((v) => v.trim()).filter(Boolean) }; // keep the user's casing (USD, EUR)
   if ((m = String(word).trim().match(/^(?:ref|reference|fk|belongsto|belongs_to)\s*[:(]\s*([\w-]+)\)?$/i))) return { type: "ref", ref: m[1] };
   return null;
 }
@@ -108,7 +108,10 @@ export function parseSchemaJson(obj) {
   if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new UserError(400, "The JSON must be an object describing your resources.");
   let list = [];
   if (Array.isArray(obj.resources)) {
-    list = obj.resources.map((r) => ({ name: r.name, description: r.description, fields: toFields(r.fields, r.required) }));
+    list = obj.resources.map((r, i) => {
+      if (!r || typeof r !== "object" || Array.isArray(r)) throw new UserError(400, `resources[${i}] must be an object like { "name": "products", "fields": {...} }.`);
+      return { name: r.name, description: r.description, fields: toFields(r.fields, r.required) };
+    });
   } else if (obj.$defs || obj.definitions || (obj.properties && Object.values(obj.properties).some((p) => p?.type === "array" || p?.items || p?.properties))) {
     const defs = obj.$defs || obj.definitions || {};
     const entries = Object.keys(defs).length ? Object.entries(defs) : Object.entries(obj.properties).map(([k, p]) => [k, p.items || p]);
@@ -119,7 +122,11 @@ export function parseSchemaJson(obj) {
   return list;
 
   function toFields(fields, required) {
-    if (Array.isArray(fields)) return fields.map((f) => (typeof f === "string" ? { name: f, type: "string" } : { ...f, ...(f.type ? typeFromWord(f.type) || {} : {}), name: f.name }));
+    if (Array.isArray(fields)) return fields.map((f, i) => {
+      if (typeof f === "string") return { name: f, type: "string" };
+      if (!f || typeof f !== "object" || Array.isArray(f)) throw new UserError(400, `Field #${i + 1} must be a name or an object like { "name": "price", "type": "number" }.`);
+      return { ...f, ...(f.type ? typeFromWord(f.type) || {} : {}), name: f.name };
+    });
     if (fields && typeof fields === "object") {
       return Object.entries(fields).map(([k, v]) => {
         const f = fieldFromValue(k, v);

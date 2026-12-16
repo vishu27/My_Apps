@@ -7,6 +7,7 @@ import { checkDataset } from "./quality.js";
 import { demoModel, demoData } from "./demo.js";
 
 export const MODEL = "claude-opus-5-5";
+const DATA_MAX_TOKENS = 64000; // up to 1,500 values with long text fits; streaming keeps long requests safe
 
 // ---------------------------------------------------------------- shared call
 function mapApiError(err) {
@@ -139,7 +140,7 @@ export async function generateWithClaude({ resources, count, edgeCases, descript
   const usage = { input_tokens: 0, output_tokens: 0 };
   const schema = datasetSchema(resources); // built from the model: enums, formats and nullability are enforced
   const messages = [{ role: "user", content: dataPrompt({ resources, count, edgeCases, description }) }];
-  const first = await callJson(client, usage, { system: DATA_SYSTEM, schema, messages });
+  const first = await callJson(client, usage, { system: DATA_SYSTEM, schema, messages, max_tokens: DATA_MAX_TOKENS });
   let data = first.data;
   let check = checkDataset(resources, data, count);
   const firstIssues = check.issues;
@@ -152,7 +153,7 @@ export async function generateWithClaude({ resources, count, edgeCases, descript
 
 Return the complete dataset again with these fixed. Keep every record that had no problem exactly as it was.` });
     try {
-      const second = await callJson(client, usage, { system: DATA_SYSTEM, schema, messages });
+      const second = await callJson(client, usage, { system: DATA_SYSTEM, schema, messages, max_tokens: DATA_MAX_TOKENS });
       const check2 = checkDataset(resources, second.data, count);
       if (check2.issues.length <= check.issues.length) { data = second.data; check = { ...check2, fixes: sumFixes(check.fixes, check2.fixes) }; repaired = true; }
     } catch (err) {

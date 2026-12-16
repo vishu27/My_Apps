@@ -144,7 +144,8 @@ async function routeMock(req, url) {
     throw new UserError(405, `${req.method} isn't supported on /api/${name}. Use GET or POST.`);
   }
   if (req.method === "GET") return { status: 200, body: store.get(name, id, q) };
-  if (req.method === "PATCH" || req.method === "PUT") return { status: 200, body: store.update(name, id, await readJsonBody(req, 100_000)) };
+  if (req.method === "PATCH") return { status: 200, body: store.update(name, id, await readJsonBody(req, 100_000)) };
+  if (req.method === "PUT") return { status: 200, body: store.replace(name, id, await readJsonBody(req, 100_000)) };
   if (req.method === "DELETE") return { status: 200, body: store.remove(name, id, { cascade: /^(true|1)$/i.test(q.get("cascade") || "") }) };
   throw new UserError(405, `${req.method} isn't supported on /api/${name}/${id}.`);
 }
@@ -201,7 +202,7 @@ async function handleControl(req, res, url) {
       const out = apiKey ? await generateWithClaude(args, { apiKey }) : generateDemo(args);
       store.load(resources, out.data);
       meta = { description: args.description, mode: out.mode, generatedAt: new Date().toISOString(), quality: out.quality, count, edgeCases: args.edgeCases };
-      await saveSeed();
+      try { await saveSeed(); } catch (err) { console.log(`Couldn't save data/seed.json (${err.message}); the API still works until restart.`); }
       return sendJson(res, 200, { ...state(), mode: out.mode, quality: out.quality, usage: out.usage, elapsed_ms: Date.now() - started });
     }
 
@@ -210,7 +211,7 @@ async function handleControl(req, res, url) {
     case "POST /chaos": {
       const b = await readJsonBody(req, 10_000);
       const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
-      chaos.enabled = Boolean(b.enabled ?? chaos.enabled);
+      if (b.enabled !== undefined) chaos.enabled = b.enabled === true || b.enabled === "true" || b.enabled === 1; // "false" is off
       chaos.delayRate = num(b.delayRate, 0, 100, chaos.delayRate);
       chaos.errorRate = num(b.errorRate, 0, 100, chaos.errorRate);
       chaos.minDelay = num(b.minDelay, 0, 10_000, chaos.minDelay);

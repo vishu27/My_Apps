@@ -28,7 +28,7 @@ npm start            # http://localhost:8791   (or double-click start.cmd)
 |---|---|
 | Design | Claude returns a fixed JSON shape (structured outputs). Code then normalises it: plural snake_case names, the server-owned `id` field removed, `categoryId` inferred as a ref, self-refs and required cycles made optional, resources sorted so parents come first. |
 | Generate | The output schema is **generated from the model itself**: each resource is an array of objects with exact field names, `enum` values, `format: email/uri/date/date-time`, and `anyOf null` for optional fields. Claude cannot invent fields or statuses. |
-| Check | `lib/quality.js` validates every value with the same function the API uses for POST bodies. It catches placeholder text, generic names, duplicates in unique-looking fields and copy-paste sameness. If issues remain, Claude gets **one repair turn in the same conversation**, with the exact problems listed. The repair is kept only if it has no more issues than the first answer. |
+| Check | `lib/quality.js` validates every value with the same function the API uses for POST bodies. It catches placeholder text, generic names, duplicates in fields that identify the record (`name`, `email`, `sku`, `productName` on products; a role like `instructorName` or `ownerEmail` may repeat) and copy-paste sameness. If issues remain, Claude gets **one repair turn in the same conversation**, with the exact problems listed. The repair is kept only if it has no more issues than the first answer. |
 | Serve | `lib/store.js` keeps the data in memory and validates writes (types, enums, refs that must exist, unknown fields). It answers 409 when deleting a record others depend on, unless you add `?cascade=true`. Optional refs are set to null. **Reset data** restores the generated set. |
 
 ## The mock API
@@ -41,7 +41,8 @@ npm start            # http://localhost:8791   (or double-click start.cmd)
 | `GET /api/products/1?_expand=category` | Embeds the parent record |
 | `GET /api/categories/2/products` | Nested children |
 | `POST /api/products` | 201 + `Location`; 422 with per-field `details` if invalid |
-| `PATCH /api/products/1` (also `PUT`) | Partial update, validated |
+| `PATCH /api/products/1` | Partial update, validated |
+| `PUT /api/products/1` | Full replacement: every required field must be sent, omitted optional fields become null |
 | `DELETE /api/products/1` | 200 with the deleted record; 409 if others depend on it; `?cascade=true` |
 
 - **CORS:** pages on *any localhost port* (your React or Vue dev server) may call `/api/*`. Other websites get 403.
@@ -94,6 +95,32 @@ The repair turn wasn't needed in these runs: the generated schema plus the promp
 - Restarting the server restored the last API from `data/seed.json`.
 
 **Bug found while testing:** posting shorthand `fields: {a: "string"}` to `/__/api/generate` crashed with a 500 (`rawFields is not iterable`). Fixed: generate input now goes through the same parser as design, and a non-list `fields` value gets a 400. A model that has already been normalised round-trips unchanged (checked on 4 models).
+
+## Bug review (second pass)
+
+I probed the edge cases with a 65-check script against the modules and a 37-check HTTP script against a keyless server. All of these failed before the fixes and pass now:
+
+| Area | Bug | Fix |
+|---|---|---|
+| Data check | Uniqueness was required for `instructorName`, `ownerEmail`, `lastName`, `currencyCode`, `jobTitle`. In a real run this triggered a pointless repair turn: 86 s and 19.5k tokens, with *less* realistic data. | Only fields that identify the record itself must be unique. A role or category prefix may repeat. The same school prompt then took 44 s with no repair. |
+| Data check | "None", "N/A", "TBD", "Bar" and "Default" were flagged as placeholders, though they are realistic for allergies, notes, rooms and venues. | Removed from the placeholder list. "test123", lorem ipsum and "Order Item 3" are still caught (the multi-word case was missed before). |
+| Data check | 2 currencies across 10 records were flagged as "low variety". | Flags only identical values, or long text that barely varies. |
+| Names | `singular("courses")` gave "cours" (also nurses, horses, expenses, licenses), so the UI and OpenAPI said "Create a cours". | Only -sses/-xes/-ches/-shes/-zes drop "es". |
+| Parsing | Shorthand `enum:USD\|EUR` was lowercased. A `null` resource or field entry crashed with a 500. Field names starting with `_` clashed with `_sort`/`_page`. | Casing kept; clear 400s; leading `_` rejected. |
+| API | `/api/products/0x1`, `1.0`, `01` and `1e0` all returned record 1. | Ids must be plain positive integers. |
+| API | `?price=null` returned 400. A field named like `price_like` couldn't be filtered exactly. | `null` works for every type; an exact field name wins over an operator suffix. |
+| API | Sorting put "Banana" before "apple". | Locale-aware, case-insensitive, numeric-aware; nulls last. |
+| API | `_expand` overwrote a real field: a text `category` field, or a ref named `category` (losing its id). | Puts the parent under a free key (`category`, else `categoryRecord`). |
+| API | `/api/users/1/messages` only matched the first ref (`senderId`), not `recipientId`. | Matches every reference to the parent. |
+| API | `PUT` behaved like PATCH. | Full replacement with full validation. |
+| Server | Chaos `{"enabled": "false"}` turned Chaos *on*. A failed `data/seed.json` write turned a successful generate into a 500. | Strict boolean; the save failure is logged, and the API still works. |
+| Claude call | Max 32k output tokens could cut off the largest allowed datasets (1,500 values with long text). | 64k for the data call (streaming). |
+| UI | The "Live at" time left out the design step. Background refreshes jumped the data table back to the top. Create on an emptied resource sent nulls and got a 422. | Total time shown; scroll position kept; valid default values per field type. |
+
+**Re-tested after the fixes:**
+- Demo data passes the check at 5, 18 and 30 records for all templates.
+- Real AI school run (students, courses, enrollments, 3×18): 44 s, 2,339 in / 5,142 out tokens, passed first time. Dropped enrollments had `finalGrade: null`, and `?status=dropped&_expand=student&_expand=course` embedded both parents.
+- An earlier real run of the same prompt exercised the repair turn: the badge showed "1 fixed by Claude", confirming that path works end to end.
 
 ## Files
 

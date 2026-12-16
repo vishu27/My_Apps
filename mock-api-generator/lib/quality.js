@@ -2,11 +2,22 @@
 // "test123" placeholders), schema violations, broken references and low variety. Safe problems are fixed
 // in place (extra records trimmed, broken references re-pointed); the rest go back to Claude once.
 
-const PLACEHOLDER = /^(string|text|test|test\s?\d+|testing|sample(\s?\d+)?|example|foo|bar|baz|qux|lorem( ipsum.*)?|ipsum|dolor|n\/?a|tbd|tba|todo|placeholder|value|default|null|undefined|none|xxx+|yyy+|asdf\w*|qwerty|abc|abc\s?123|123|test123|dummy|fake|random|john doe|jane doe|john smith|user\s?\d+|item\s?\d+|name\s?\d+)$/i;
+// Not here on purpose: "None", "N/A", "TBD", "Bar", "Default" - realistic values for allergies, notes, rooms, venues.
+const PLACEHOLDER = /^(string|text|test|test\s?\d+|testing|sample(\s?\d+)?|example|foo|baz|qux|foobar|lorem( ipsum.*)?|ipsum|dolor|todo|placeholder|null|undefined|xxx+|yyy+|asdf\w*|qwerty|abc|abc\s?123|123|test123|dummy|fake data|john doe|jane doe|user\s?\d+|item\s?\d+|name\s?\d+|value\s?\d+)$/i;
 const LOREM = /\blorem ipsum\b|\bdolor sit amet\b/i;
 const PLACEHOLDER_URL = /^https?:\/\/(www\.)?(example\.com|test\.com|foo\.(com|bar)|url\.com|website\.com)\/?$/i;
-// Fields whose values should differ from record to record.
-const UNIQUE_FIELD = /(^|_)(name|title|email|sku|code|slug|username|handle|isbn|phone|serial|vin|iban|barcode)$|[a-z](Name|Title|Email|Sku|Code|Slug|Username|Phone|Isbn)$/;
+// Fields whose values should differ from record to record: identifiers OF THIS RECORD. "name", "email",
+// "sku", "productName" on products, "fullName", "contactEmail" - but not a role or category: instructorName,
+// ownerEmail, lastName, currencyCode, jobTitle repeat legitimately (one instructor teaches several courses).
+const UNIQUE_SUFFIX = /^(.*?)_?(name|title|email|sku|code|slug|username|handle|isbn|phone|serial|vin|iban|barcode)$/i;
+const SELF_PREFIX = new Set(["", "full", "display", "user", "legal", "contact", "work", "primary", "unique"]);
+export function shouldBeUnique(name, singularName = "") {
+  const m = String(name).match(UNIQUE_SUFFIX);
+  if (!m) return false;
+  if (m[1] && !/[a-z]$/.test(m[1]) && !name.includes("_")) return false; // "XName" etc.
+  const prefix = m[1].replace(/_/g, "").toLowerCase();
+  return SELF_PREFIX.has(prefix) || prefix === String(singularName).replace(/_/g, "").toLowerCase();
+}
 
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().startsWith(s);
 const isDateTime = (s) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -69,7 +80,8 @@ export function checkDataset(resources, data, count, { fixRefs = true } = {}) {
         if (err) { add(r.name, "invalid", `${r.name} #${i + 1}: ${f.name} ${err} (got ${JSON.stringify(v)?.slice(0, 40)}).`, { record: i + 1, field: f.name }); continue; }
         if (typeof v === "string" && ["string", "text", "email", "url"].includes(f.type)) {
           const t = v.trim();
-          const generic = new RegExp(`^(${r.singular}|${r.label}|${f.name})\\s*#?\\d+$`, "i"); // "Product 3", "name 12"
+          const words = (s) => s.replace(/[_\s-]+/g, "[\\s_-]*");
+          const generic = new RegExp(`^(${words(r.singular)}|${words(r.label)}|${words(f.name)})\\s*#?\\d+$`, "i"); // "Product 3", "Order Item 3"
           if (PLACEHOLDER.test(t) || LOREM.test(t) || generic.test(t) || PLACEHOLDER_URL.test(t) || /^(test|user|foo|example)\d*@/i.test(t)) {
             add(r.name, "placeholder", `${r.name} #${i + 1}: ${f.name} is a placeholder ("${t.slice(0, 40)}").`, { record: i + 1, field: f.name });
           }
@@ -84,11 +96,11 @@ export function checkDataset(resources, data, count, { fixRefs = true } = {}) {
         if (vals.length < 6) continue;
         const keyed = vals.map((v) => (typeof v === "string" ? v.trim().toLowerCase() : v));
         const distinct = new Set(keyed).size;
-        if (UNIQUE_FIELD.test(f.name) && distinct < vals.length) {
+        if (shouldBeUnique(f.name, r.singular) && distinct < vals.length) {
           const dupes = [...new Set(keyed.filter((v, i) => keyed.indexOf(v) !== i))].slice(0, 3);
           add(r.name, "duplicate", `${r.name}.${f.name} repeats values (${dupes.map((d) => JSON.stringify(d)).join(", ")}): it should be unique per record.`, { field: f.name });
-        } else if (distinct <= (typeof vals[0] === "number" ? 1 : Math.max(2, Math.floor(vals.length / 8)))) {
-          // Only copy-paste-level sameness: durations (15/30/60) or a few allergy types are legitimately repetitive.
+        } else if (distinct === 1 || (f.type === "text" && distinct <= Math.max(2, Math.floor(vals.length / 8)))) {
+          // Only copy-paste-level sameness: two currencies, durations of 15/30/60 or a few cities are legitimately repetitive.
           add(r.name, "variety", `${r.name}.${f.name} has only ${distinct} distinct values across ${vals.length} records: make them varied and realistic.`, { field: f.name });
         }
       }

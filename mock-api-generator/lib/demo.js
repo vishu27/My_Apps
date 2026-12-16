@@ -1,5 +1,6 @@
 // Demo mode (no API key): built-in data-model templates and a field-name-aware fake data generator.
 // Deterministic (seeded), so the same model always gives the same data.
+import { shouldBeUnique } from "./quality.js";
 
 const TEMPLATES = [
   { match: /invent|product|supplier|warehouse|stock|catalog|shop|store/i, resources: [
@@ -162,10 +163,10 @@ export function demoData(resources, count, edgeCases) {
 // Word banks are finite: make values that should be unique distinct in a realistic way
 // (a middle initial, a product-line word, a numbered email or slug).
 const QUALIFIERS = ["Essentials", "Pro", "Classic", "Select", "Plus", "Studio", "Prime", "Lite", "Max", "Original"];
-const UNIQUE = /(^|_)(name|title|email|sku|code|slug|username|phone)$|[a-z](Name|Title|Email|Sku|Code|Slug|Phone)$/;
+
 function dedupe(r, rows) {
   for (const f of r.fields) {
-    if (!UNIQUE.test(f.name) || !["string", "email"].includes(f.type)) continue;
+    if (!(shouldBeUnique(f.name, r.singular) || /^(company|business|store|venue)_?name$/i.test(f.name)) || !["string", "email"].includes(f.type)) continue;
     const seen = new Map();
     rows.forEach((row, i) => {
       const v = row[f.name];

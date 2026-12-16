@@ -44,7 +44,7 @@ User turn: `<description>…</description>\n\nDesign the data model.`
 
 ## 2. Generate the records
 
-**Effort `medium` (set explicitly), max 32,000 tokens.** The **output schema is built per request** from the model (`datasetSchema` in `lib/schema.js`):
+**Effort `medium` (set explicitly), max 64,000 tokens** (enough for the largest allowed dataset; streaming). The **output schema is built per request** from the model (`datasetSchema` in `lib/schema.js`):
 
 ```json
 { "type": "object", "additionalProperties": false, "required": ["categories", "suppliers", "products"],
@@ -135,7 +135,9 @@ Return the complete dataset again with these fixed. Keep every record that had n
 - **A failed repair call** (network, overload) keeps the first dataset, which is already schema-valid. Only a 401 is surfaced.
 - **Shown in the UI.** The quality badge reads "Data check passed ✓", or "N fixed by Claude ✓", or "N issues" with the list in a tooltip.
 
-In the real test runs (inventory 3×18, library 3×20, vet clinic 3×18) the first answer passed the check every time. The schema-from-model approach does most of the work, so the repair turn is a safety net.
+In the real test runs (inventory 3×18, library 3×20, vet clinic 3×18, school 3×18) the first answer passed the check. The schema-from-model approach does most of the work, so the repair turn is a safety net.
+
+The one real repair turn came from a *false positive*: the check wanted every `instructorName` to be different. Claude "fixed" it in 40 s, making the data less realistic. The lesson: a check that drives a repair loop has to be precise, or it pushes the model away from realism. Uniqueness now applies only to fields that identify the record itself (`name`, `email`, `sku`, `productName` on products). Roles such as instructor, owner, currency or job may repeat.
 
 ---
 
