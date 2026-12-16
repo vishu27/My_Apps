@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Explainer &amp; Instant Unit Test Generator</title>
+<style>
+  :root {
+    --bg: #f5f3fb; --panel: #fff; --ink: #1d1736; --muted: #6a6585; --line: #e6e2f3;
+    --violet: #7c3aed; --purple: #a855f7; --indigo: #6366f1; --green: #12a26b; --amber: #d97706; --red: #dc2650;
+    --grad: linear-gradient(120deg, #7c3aed 0%, #a855f7 50%, #6366f1 100%);
+    --code-bg: #1a1530; --code-ink: #e9e4ff;
+    --shadow: 0 1px 2px rgba(29,23,54,.04), 0 8px 28px rgba(80,50,160,.09);
+    --radius: 18px; --mono: "Cascadia Code", "Cascadia Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); min-height: 100vh; font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(900px 500px at 100% 0%, rgba(99,102,241,.10), transparent 60%), radial-gradient(800px 500px at 0% 35%, rgba(168,85,247,.10), transparent 60%), var(--bg); }
+
+  /* ---------- hero */
+  header { position: relative; overflow: hidden; color: #fff; background: #140f2b; padding: 32px 32px 84px; }
+  header::before { content: ""; position: absolute; right: -100px; top: -260px; width: 640px; height: 640px; border-radius: 50%; background: var(--grad); filter: blur(95px); opacity: .55; pointer-events: none; }
+  header::after { content: "{ } => ( ) ; [ ] </> def fn"; position: absolute; right: 40px; bottom: 26px; font: 600 15px var(--mono); letter-spacing: .4em; color: rgba(255,255,255,.12); pointer-events: none; white-space: nowrap; }
+  .hero { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .brand { display: flex; gap: 16px; align-items: center; }
+  .logo { width: 52px; height: 52px; border-radius: 15px; background: var(--grad); display: grid; place-items: center; box-shadow: 0 10px 30px rgba(168,85,247,.5); flex: none; }
+  .logo svg { width: 28px; height: 28px; }
+  h1 { font: 700 26px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; letter-spacing: -.01em; }
+  h1 .hl { background: linear-gradient(90deg, #d8c4ff, #b9bcff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin: 4px 0 0; color: #c9c1e8; }
+  .steps { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .steps span { font-size: 12.5px; color: #e8e2ff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); padding: 4px 11px; border-radius: 99px; }
+  .steps b { color: #fff; margin-right: 4px; }
+  #mode { margin-left: auto; font-size: 13px; font-weight: 600; padding: 7px 14px 7px 12px; border-radius: 99px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; display: inline-flex; gap: 8px; align-items: center; }
+  #mode .dot { width: 9px; height: 9px; border-radius: 50%; background: #a7a2bd; }
+  #mode.ai .dot { background: #34d399; animation: pulse 2s infinite; }
+  #mode.demo .dot { background: #f59e0b; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 70%, 100% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } }
+
+  /* ---------- layout */
+  main { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.15fr); gap: 22px; padding: 0 32px 40px; max-width: 1440px; margin: -54px auto 0; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); min-width: 0; }
+  .panel-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin: 0 0 14px; flex-wrap: wrap; }
+  .num { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: #fff; background: var(--grad); flex: none; }
+  .meta { color: var(--muted); font-size: 13px; }
+  button, select { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px; transition: transform .12s, border-color .15s, background .15s, box-shadow .15s; }
+  button:hover, select:hover { border-color: #cdbff5; background: #faf8ff; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid rgba(124,58,237,.35); outline-offset: 2px; }
+  button svg { width: 16px; height: 16px; flex: none; }
+  button.primary { background: var(--grad); color: #fff; border: 0; font-weight: 650; box-shadow: 0 8px 22px rgba(124,58,237,.32); }
+  button.primary:hover { box-shadow: 0 10px 28px rgba(124,58,237,.45); }
+  button.big { width: 100%; justify-content: center; font-size: 16px; padding: 14px 18px; border-radius: 13px; }
+  button.big kbd { font: 12px/1 inherit; background: rgba(255,255,255,.2); padding: 4px 7px; border-radius: 6px; margin-left: 6px; font-weight: 500; }
+  button.small { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; }
+  button:disabled { opacity: .55; cursor: default; transform: none; }
+  select { padding: 6px 10px; font-size: 13px; }
+
+  /* ---------- editor */
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .toolbar .spacer { flex: 1; }
+  .lang-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; padding: 5px 10px; border-radius: 99px; background: #f1ecff; color: var(--violet); border: 1px solid #e0d5ff; }
+  .lang-badge.none { background: #f4f3f7; color: var(--muted); border-color: var(--line); }
+  .editor { position: relative; display: flex; border: 1.5px solid var(--line); border-radius: 14px; background: var(--code-bg); overflow: hidden; transition: .15s; }
+  .editor:focus-within { border-color: #a98bff; box-shadow: 0 0 0 4px rgba(124,58,237,.15); }
+  .editor.drag { border-color: var(--purple); border-style: dashed; }
+  .gutter { margin: 0; padding: 14px 10px 14px 12px; min-width: 44px; text-align: right; font: 13px/1.6 var(--mono); color: #6f6694; background: #15112a; user-select: none; overflow: hidden; white-space: pre; }
+  .editor textarea { flex: 1; min-height: 400px; resize: vertical; border: 0; outline: none; padding: 14px; background: transparent; color: var(--code-ink);
+    font: 13px/1.6 var(--mono); white-space: pre; overflow: auto; tab-size: 4; caret-color: #c4b5fd; }
+  .editor textarea::placeholder { color: #7d74a3; }
+  .editor textarea:focus-visible { outline: none; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fbfaff; }
+  .check input { margin-top: 3px; accent-color: var(--violet); width: 16px; height: 16px; }
+  .check b { display: block; }
+  details.key { margin-top: 12px; font-size: 14px; border: 1.5px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
+  details.key summary { cursor: pointer; font-weight: 600; color: var(--violet); }
+  input[type=password] { width: 100%; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; background: #fbfaff; color: var(--ink); }
+  .toolchains { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tc { font-size: 11.5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .tc.on { color: var(--green); border-color: #bfe8d6; background: #effaf5; }
+
+  /* ---------- results */
+  .tabs { display: flex; gap: 2px; background: #f1eefa; border-radius: 12px; padding: 4px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tabs button { border: 0; background: transparent; padding: 7px 13px; border-radius: 9px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .tabs button:hover { background: rgba(255,255,255,.7); color: var(--ink); }
+  .tabs button[aria-selected=true] { background: #fff; color: var(--violet); box-shadow: 0 2px 8px rgba(80,50,160,.12); }
+  .tabs .cnt { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #e9e3fb; color: var(--violet); }
+  .tabs .cnt.red { background: #fde4ea; color: var(--red); } .tabs .cnt.green { background: #dff5ec; color: var(--green); } .tabs .cnt.amber { background: #fdf0d9; color: var(--amber); }
+  .summary { padding: 14px 16px; border-radius: 14px; background: linear-gradient(120deg, #f4efff, #eef0ff); border: 1px solid #e4dafc; margin-bottom: 16px; }
+  .summary .lang { font-size: 12px; font-weight: 700; color: var(--violet); text-transform: uppercase; letter-spacing: .05em; }
+  .walk { display: grid; gap: 8px; }
+  .step { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: start; padding: 8px; border-radius: 12px; border: 1px solid transparent; }
+  .step:hover { background: #faf8ff; border-color: var(--line); }
+  @media (max-width: 640px) { .step { grid-template-columns: 1fr; } }
+  pre, textarea, .gutter { font-variant-ligatures: none; }
+  pre.snip { margin: 0; font: 12.5px/1.55 var(--mono); background: var(--code-bg); color: var(--code-ink); border-radius: 9px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre.snip .row-l { display: flex; } pre.snip .row-l > span:last-child { flex: 1; min-width: 0; }
+  pre.snip .ln { color: #6f6694; display: inline-block; min-width: 2.2em; flex: none; user-select: none; }
+  .step p { margin: 4px 0 0; font-size: 14px; }
+  .issue { border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+  .issue.high { --c: var(--red); } .issue.medium { --c: var(--amber); } .issue.low { --c: var(--indigo); }
+  .issue h3 { margin: 0 0 8px; font-size: 15.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sev { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 12%, white); }
+  .issue dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 0; font-size: 14px; }
+  .issue dt { color: var(--muted); font-weight: 600; } .issue dd { margin: 0; }
+  .banner { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; margin-bottom: 14px; font-size: 14.5px; }
+  .banner svg { width: 26px; height: 26px; flex: none; }
+  .banner b { display: block; font-size: 15.5px; }
+  .banner.ok { background: #e9f8f1; border: 1px solid #bfe8d6; color: #0b5e3f; }
+  .banner.bad { background: #fdecef; border: 1px solid #f7c8d3; color: #8f1239; }
+  .banner.skip { background: #f4f3f8; border: 1px solid var(--line); color: #4d4868; }
+  .timeline { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 0; }
+  .timeline li { position: relative; padding: 0 0 12px 30px; font-size: 13.5px; }
+  .timeline li::before { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+  .timeline li:last-child::before { display: none; }
+  .timeline .dotc { position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; }
+  .timeline .dotc.ok { background: var(--green); } .timeline .dotc.bad { background: var(--red); } .timeline .dotc.skip { background: #a7a2bd; }
+  .timeline .d { color: var(--muted); display: block; }
+  .file-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; }
+  .file-head .name { font: 600 13.5px var(--mono); }
+  .file-head .spacer { flex: 1; }
+  .chip { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; background: #f1ecff; color: var(--violet); font-weight: 600; }
+  pre.code { margin: 0; font: 12.5px/1.6 var(--mono); background: var(--code-bg); color: var(--code-ink); border-radius: 12px; padding: 14px 16px; overflow: auto; max-height: 520px; white-space: pre; }
+  .kw { color: #c4a6ff; } .str { color: #9fe3b9; } .com { color: #8a82ad; font-style: italic; } .numl { color: #ffcb8b; }
+  details.out { margin-top: 12px; } details.out summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+  details.out pre { max-height: 320px; font-size: 12px; }
+  .note { font-size: 13.5px; padding: 10px 12px; border-radius: 10px; background: #fff8ea; border: 1px solid #f6e2b5; color: #7a4a00; margin-bottom: 12px; }
+  .changes { margin: 0 0 14px; padding-left: 20px; font-size: 14px; } .changes li { margin: 3px 0; }
+  .foot { margin-top: 16px; color: var(--muted); font-size: 12.5px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .foot .pill { background: #f3f0fb; border-radius: 99px; padding: 2px 9px; }
+  .placeholder { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .placeholder h3 { color: var(--ink); margin: 14px 0 6px; font-size: 17px; }
+  .placeholder p { max-width: 400px; margin: 0 auto; }
+  .brackets { font: 700 44px var(--mono); background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .loading { text-align: center; padding: 40px 10px; color: var(--muted); }
+  .ring { width: 46px; height: 46px; margin: 0 auto 12px; border-radius: 50%; background: conic-gradient(from 0deg, var(--violet), var(--indigo), transparent 70%); animation: spin 1s linear infinite;
+    -webkit-mask: radial-gradient(circle 17px, transparent 98%, #000); mask: radial-gradient(circle 17px, transparent 98%, #000); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .phases { display: inline-grid; gap: 4px; text-align: left; margin-top: 10px; font-size: 13.5px; }
+  .phases span.on { color: var(--violet); font-weight: 650; }
+  .notice { padding: 11px 14px; border-radius: 12px; font-size: 14px; margin-bottom: 12px; }
+  .notice.err { background: #fdecef; color: #8f1239; border: 1px solid #f9c6d3; }
+  .notice.warn { background: #fff6e1; color: #7a4a00; border: 1px solid #fbe0a6; }
+  .empty { color: var(--muted); font-style: italic; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 12px); background: #140f2b; color: #fff; padding: 10px 18px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .fade { animation: rise .35s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  code { background: #f1ecff; padding: 1px 5px; border-radius: 5px; font-size: .9em; font-family: var(--mono); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hero">
+    <div>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/><path d="m13.5 5-3 14"/></svg></div>
+        <div>
+          <h1>Code Explainer <span class="hl">&amp; Instant Unit Test Generator</span></h1>
+          <p>Paste a function and get a walkthrough, a bug check, and tests that have actually been run.</p>
+        </div>
+      </div>
+      <div class="steps" aria-hidden="true"><span><b>1</b>Paste or upload code</span><span><b>2</b>Explain &amp; flag edge cases</span><span><b>3</b>Generate, run &amp; self-fix tests</span><span><b>★</b>Refactor safely</span></div>
+    </div>
+    <span id="mode"><span class="dot"></span><span id="modetext">Checking…</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="panel" aria-label="Code input">
+    <div class="panel-title"><span class="num">1</span>Your code</div>
+    <div class="toolbar">
+      <span class="lang-badge none" id="langBadge">Language: waiting for code</span>
+      <select id="langSel" aria-label="Language">
+        <option value="">Auto-detect</option><option value="python">Python</option><option value="javascript">JavaScript</option>
+        <option value="typescript">TypeScript</option><option value="java">Java</option><option value="csharp">C#</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="small" type="button" id="upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7 8m5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Upload file</button>
+      <input type="file" id="file" accept=".py,.js,.mjs,.cjs,.ts,.mts,.java,.cs,.txt" hidden>
+    </div>
+    <div class="editor" id="editor">
+      <pre class="gutter" id="gutter" aria-hidden="true">1</pre>
+      <textarea id="code" spellcheck="false" autocomplete="off" aria-label="Code" placeholder="Paste a function, class or whole file (Python, JavaScript, TypeScript, Java or C#)… or drop a source file here."></textarea>
+    </div>
+    <div class="row">
+      <span class="meta">Try a sample:</span>
+      <button class="small" type="button" data-sample="order_stats.py">Python</button>
+      <button class="small" type="button" data-sample="durations.js">JavaScript</button>
+      <button class="small" type="button" data-sample="cart.ts">TypeScript</button>
+      <button class="small" type="button" id="clear">Clear</button>
+      <span class="meta" id="count" style="margin-left:auto">0 lines</span>
+    </div>
+    <label class="check"><input type="checkbox" id="runTests" checked>
+      <span><b>Run the generated tests on this computer</b><span class="meta">Your code and the tests run in a temporary folder with a 20-second limit. Failures are sent back to Claude to fix the tests (up to 2 rounds). Only switch this on for code you trust.</span>
+      <span class="toolchains" id="toolchains"></span></span></label>
+    <details class="key" id="keybox">
+      <summary>API key (optional)</summary>
+      <p class="meta">If the server has no <code>ANTHROPIC_API_KEY</code>, paste one here. It's sent only to this local server and kept in this tab's session storage.</p>
+      <input type="password" id="apikey" placeholder="sk-ant-…" autocomplete="off">
+    </details>
+    <div class="row"><button class="primary big" id="go" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg>
+      Explain &amp; generate tests <kbd>Ctrl + Enter</kbd></button></div>
+  </section>
+
+  <section class="panel" aria-label="Results">
+    <div class="panel-title"><span class="num">2</span>Results</div>
+    <div id="out"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { detectLanguage, LANGUAGES } from '/detect.js';
+const $ = (id) => document.getElementById(id);
+const codeEl = $('code');
+let result = null, refactor = null, tab = 'explain', busy = false, serverKey = false;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+const ICON = {
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+  skip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  wand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5L9 20H4v-5z"/><path d="M13 6l5 5"/></svg>'
+};
+
+// ---------- mode + toolchains
+$('apikey').value = sessionStorage.getItem('apikey') || '';
+$('apikey').oninput = (e) => { sessionStorage.setItem('apikey', e.target.value.trim()); refreshMode(); };
+function refreshMode() {
+  const ai = serverKey || $('apikey').value.trim();
+  $('modetext').textContent = ai ? 'AI mode · Claude' : 'Demo mode · no API key';
+  $('mode').className = ai ? 'ai' : 'demo';
+}
+fetch('/api/status').then(r => r.json()).then(s => {
+  serverKey = s.server_key; if (!serverKey) $('keybox').open = true; refreshMode();
+  $('toolchains').innerHTML = Object.entries(LANGUAGES).map(([k, v]) => `<span class="tc ${s.toolchains[k] ? 'on' : ''}" title="${esc(s.toolchains[k] || 'not installed: tests are generated but not run')}">${s.toolchains[k] ? '✓' : '–'} ${v.label}</span>`).join('');
+}).catch(() => { $('modetext').textContent = 'Server offline'; });
+
+// ---------- editor
+function syncGutter() {
+  const n = codeEl.value.split('\n').length;
+  $('gutter').textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+  $('gutter').scrollTop = codeEl.scrollTop;
+  $('count').textContent = `${n} line${n === 1 ? '' : 's'} · ${codeEl.value.length.toLocaleString()} chars`;
+}
+let detectT;
+function updateBadge() {
+  const forced = $('langSel').value;
+  const d = detectLanguage(codeEl.value);
+  const b = $('langBadge');
+  if (forced) { b.className = 'lang-badge'; b.textContent = `Language: ${LANGUAGES[forced].label} (chosen)`; }
+  else if (d.language) { b.className = 'lang-badge'; b.textContent = `Detected: ${LANGUAGES[d.language].label}${d.confidence < .35 ? ' (unsure)' : ''}`; }
+  else { b.className = 'lang-badge none'; b.textContent = codeEl.value.trim() ? 'Language: not sure yet' : 'Language: waiting for code'; }
+}
+codeEl.addEventListener('input', () => { syncGutter(); clearTimeout(detectT); detectT = setTimeout(updateBadge, 150); });
+codeEl.addEventListener('scroll', () => { $('gutter').scrollTop = codeEl.scrollTop; });
+codeEl.addEventListener('keydown', (e) => { // Tab inserts spaces instead of leaving the editor
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+});
+$('langSel').onchange = updateBadge;
+function setCode(text, lang = '') { codeEl.value = text.replace(/^﻿/, '').replace(/\r\n/g, '\n'); $('langSel').value = lang; syncGutter(); updateBadge(); }
+$('clear').onclick = () => { setCode(''); codeEl.focus(); };
+document.querySelectorAll('[data-sample]').forEach(b => b.onclick = async () => {
+  try { const r = await fetch('/samples/' + b.dataset.sample); if (!r.ok) throw 0; setCode(await r.text()); }
+  catch { showError('Could not load the sample.'); }
+});
+const EXT = { py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', mts: 'typescript', java: 'java', cs: 'csharp' };
+$('upload').onclick = () => $('file').click();
+$('file').onchange = (e) => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; };
+const ed = $('editor');
+ed.addEventListener('dragover', (e) => { e.preventDefault(); ed.classList.add('drag'); });
+ed.addEventListener('dragleave', () => ed.classList.remove('drag'));
+ed.addEventListener('drop', (e) => { e.preventDefault(); ed.classList.remove('drag'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+function readFile(f) {
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (!EXT[ext] && ext !== 'txt') return showError('Use a .py, .js, .ts, .java or .cs file.');
+  if (f.size > 60_000) return showError('That file is over 60 KB. Paste one function or class at a time.');
+  const r = new FileReader();
+  r.onload = () => { setCode(String(r.result), EXT[ext] || ''); toast(`Loaded ${f.name}`); };
+  r.onerror = () => showError('Could not read that file.');
+  r.readAsText(f);
+}
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze(); });
+
+// ---------- analyze
+$('go').onclick = analyze;
+async function analyze() {
+  if (busy) return;
+  const code = codeEl.value;
+  if (!code.trim()) { showError('Paste some code or upload a source file first.'); return; }
+  busy = true; $('go').disabled = true;
+  const phases = ['Reading the code', 'Explaining & checking edge cases', 'Writing the unit tests', $('runTests').checked ? 'Running the tests (and fixing them if needed)' : 'Preparing the files'];
+  $('out').innerHTML = `<div class="loading"><div class="ring"></div><b>Working on it…</b><br><span class="phases">${phases.map((p, i) => `<span data-p="${i}">○ ${p}</span>`).join('')}</span></div>`;
+  let p = 0; const tick = setInterval(() => { const el = document.querySelector(`[data-p="${p}"]`); if (el) { el.className = 'on'; el.textContent = '● ' + phases[p]; } if (p < phases.length - 1) p++; }, 2500);
+  try {
+    const res = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, language: $('langSel').value, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
+    const d = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
+    if (!res.ok || d.error) throw new Error(d.error || `HTTP ${res.status}`);
+    result = d; result._code = code; refactor = null;
+    tab = 'explain'; render(true);
+  } catch (err) {
+    showError(err instanceof TypeError ? "Can't reach the local server. Is it still running?" : err.message);
+  } finally { clearInterval(tick); busy = false; $('go').disabled = false; }
+}
+
+// ---------- rendering
+function highlight(code, lang) {
+  const kws = { python: 'def|return|if|elif|else|for|while|in|not|and|or|import|from|class|try|except|raise|with|as|lambda|None|True|False|self|assert|pass|yield',
+    javascript: 'function|return|if|else|for|while|const|let|var|new|throw|try|catch|class|import|from|export|require|async|await|of|in|typeof|null|undefined|true|false',
+    typescript: 'function|return|if|else|for|while|const|let|var|new|throw|try|catch|class|import|from|export|interface|type|async|await|of|in|null|undefined|true|false|number|string|boolean',
+    java: 'public|private|protected|static|final|class|void|int|long|double|boolean|String|return|if|else|for|while|new|throw|try|catch|import|package|null|true|false',
+    csharp: 'public|private|protected|static|class|void|int|long|double|bool|string|var|return|if|else|for|foreach|while|new|throw|try|catch|using|namespace|null|true|false' }[lang] || '';
+  const commentRe = lang === 'python' ? '#[^\\n]*' : '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+  const re = new RegExp(`(${commentRe})|("(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)|\\b(${kws || '(?!)'})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`, 'g');
+  let out = '', last = 0, m;
+  while ((m = re.exec(code))) {
+    out += esc(code.slice(last, m.index));
+    const cls = m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'kw' : 'numl';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+function snippet(lines, a, b) {
+  return `<pre class="snip">${lines.slice(a - 1, b).map((l, i) => `<span class="row-l"><span class="ln">${a + i}</span><span>${esc(l) || ' '}</span></span>`).join('')}</pre>`;
+}
+function runBanner(run, what = 'tests') {
+  if (!run) return '';
+  if (!run.ran) return `<div class="banner skip">${ICON.skip}<div><b>Tests generated, not run</b>${esc(run.reason)}</div></div>`;
+  const parts = [`${run.passed} passed`];
+  if (run.expected_failures) parts.push(`${run.expected_failures} expected failure${run.expected_failures > 1 ? 's' : ''} (documented bugs)`);
+  if (run.failed) parts.push(`${run.failed} failing`);
+  if (run.ok) return `<div class="banner ok">${ICON.ok}<div><b>All ${what} pass when run locally</b>${parts.join(' · ')} · ${(run.ms / 1000).toFixed(1)} s</div></div>`;
+  return `<div class="banner bad">${ICON.bad}<div><b>${run.timed_out ? 'Test run timed out' : `Some ${what} still fail`}</b>${parts.join(' · ')}. See the runner output below.</div></div>`;
+}
+function timeline(rounds) {
+  if (!rounds?.length) return '';
+  return `<ul class="timeline">${rounds.map(r => {
+    const st = r.skipped ? 'skip' : r.ok ? 'ok' : 'bad';
+    const res = r.skipped ? r.reason : `${r.passed} passed, ${r.failed} failing${r.expected_failures ? `, ${r.expected_failures} expected failures` : ''}`;
+    return `<li><span class="dotc ${st}">${r.round}</span><b>${esc(r.action)}</b> · ${esc(res)}${r.diagnosis ? `<span class="d">Claude: “${esc(r.diagnosis)}”</span>` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+function fileBlock(name, code, lang, extra = '') {
+  return `<div class="file-head"><span class="name">${esc(name)}</span>${extra}<span class="spacer"></span>
+      <button class="small" type="button" data-copy="${esc(name)}">${ICON.copy}Copy</button>
+      <button class="small" type="button" data-dl="${esc(name)}">${ICON.dl}Download</button></div>
+    <pre class="code">${highlight(code, lang)}</pre>`;
+}
+
+function render(fresh = false) {
+  const d = result; if (!d) return;
+  const lines = d._code.split('\n');
+  const issuesCnt = d.issues.length;
+  const testState = !d.run?.ran ? '' : d.run.ok ? `<span class="cnt green">✓ ${d.run.passed + d.run.expected_failures}</span>` : `<span class="cnt red">✗ ${d.run.failed}</span>`;
+  const tabs = [['explain', 'Explanation', ''], ['issues', 'Edge cases', `<span class="cnt ${issuesCnt ? 'amber' : 'green'}">${issuesCnt}</span>`], ['tests', 'Unit tests', testState], ['refactor', 'Refactor ★', '']];
+  let html = `<div class="tabs" role="tablist">${tabs.map(([k, l, c]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l} ${c}</button>`).join('')}</div>`;
+  if (d.mode === 'demo') html += '<div class="notice warn">⚡ Demo mode: keyword rules, not AI. Tests are only smoke tests. Add an API key for the real thing.</div>';
+  if (d.warning) html += `<div class="notice warn">${esc(d.warning)}</div>`;
+  html += `<div class="${fresh ? 'fade' : ''}">`;
+  if (tab === 'explain') {
+    const det = d.detected && d.detected !== d.language ? ` <span class="meta">(the quick check guessed ${esc(LANGUAGES[d.detected]?.label)})</span>` : '';
+    html += `<div class="summary"><div class="lang">${esc(LANGUAGES[d.language]?.label || d.language)}${det}</div>${esc(d.summary)}</div>`;
+    html += d.explanation.length ? `<div class="walk">${d.explanation.map(e => `<div class="step">${snippet(lines, e.start_line, e.end_line)}<p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="empty">No explanation returned.</p>';
+  } else if (tab === 'issues') {
+    html += issuesCnt ? d.issues.map((x, i) => `<div class="issue ${x.severity}"><h3><span class="sev">${x.severity}</span>Issue ${i + 1}: ${esc(x.title)} <span class="meta">line ${x.start_line}${x.end_line > x.start_line ? `–${x.end_line}` : ''}</span></h3>
+        ${snippet(lines, x.start_line, x.end_line)}
+        <dl><dt>Triggered by</dt><dd>${esc(x.trigger)}</dd><dt>What happens</dt><dd>${esc(x.impact)}</dd><dt>Fix</dt><dd>${esc(x.fix)}</dd></dl></div>`).join('')
+      : '<p class="empty">No edge-case problems found. The code handles the usual suspects.</p>';
+  } else if (tab === 'tests') {
+    html += runBanner(d.run) + timeline(d.rounds);
+    html += fileBlock(d.test_filename, d.test_code, d.language, `<span class="chip">${esc(d.framework)}</span>`);
+    if (d.module_changed) html += `<p class="meta" style="margin-top:14px">To make your code importable by the test, a line was added (your logic is unchanged). Save it next to the test file:</p>${fileBlock(d.module_filename, d.module_code, d.language)}`;
+    else html += `<p class="meta" style="margin-top:12px">Save your code as <code>${esc(d.module_filename)}</code> next to the test file.</p>`;
+    if (d.run?.ran) html += `<details class="out"><summary>Runner output (<code>${esc(d.run.command)}</code>)</summary><pre class="code">${esc(d.run.output)}</pre></details>`;
+  } else {
+    html += renderRefactor();
+  }
+  html += `</div><div class="foot"><span class="pill">${esc(d.model)}</span><span class="pill">${(d.elapsed_ms / 1000).toFixed(1)} s</span>${d.usage ? `<span class="pill">${(d.usage.input_tokens + d.usage.output_tokens).toLocaleString()} tokens</span>` : ''}</div>`;
+  $('out').innerHTML = html;
+  $('out').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+  $('out').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copyText(fileText(b.dataset.copy)));
+  $('out').querySelectorAll('[data-dl]').forEach(b => b.onclick = () => download(b.dataset.dl, fileText(b.dataset.dl)));
+  const rb = $('doRefactor'); if (rb) rb.onclick = doRefactor;
+}
+function fileText(name) {
+  if (refactor && name === 'refactored:' + result.module_filename) return refactor.refactored_code;
+  return name === result.test_filename ? result.test_code : result.module_code;
+}
+
+function renderRefactor() {
+  const d = result;
+  const canAI = serverKey || $('apikey').value.trim();
+  let html = `<p style="margin-top:0">Rewrites your code for readability <b>without changing behaviour</b>, then re-runs the same test suite against the new version to prove it.</p>`;
+  if (!refactor) {
+    html += canAI ? `<button class="primary" id="doRefactor" type="button">${ICON.wand}Suggest a refactor</button>` : '<p class="empty">Refactoring needs AI mode. Add an API key.</p>';
+    return html;
+  }
+  if (refactor.loading) return html + '<div class="loading"><div class="ring"></div>Refactoring and re-running the tests…</div>';
+  if (refactor.error) return html + `<div class="notice err">${esc(refactor.error)}</div><button class="primary" id="doRefactor" type="button">${ICON.wand}Try again</button>`;
+  html += runBanner(refactor.run, 'original tests still') + timeline(refactor.rounds);
+  html += `<h4 style="margin:6px 0">What changed</h4><ul class="changes">${refactor.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  html += fileBlock('refactored:' + d.module_filename, refactor.refactored_code, d.language).replace(`>refactored:${esc(d.module_filename)}<`, `>${esc(d.module_filename)} (refactored)<`);
+  return html;
+}
+async function doRefactor() {
+  const d = result;
+  refactor = { loading: true }; render();
+  try {
+    const res = await fetch('/api/refactor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: d.language, module_filename: d.module_filename, module_code: d.module_code, test_filename: d.test_filename,
+        test_code: d.test_code, issues: d.issues, run_tests: $('runTests').checked, api_key: $('apikey').value.trim() }) });
+    const r = await res.json().catch(() => ({ error: `Server returned HTTP ${res.status}` }));
+    if (!res.ok || r.error) throw new Error(r.error || `HTTP ${res.status}`);
+    refactor = r;
+  } catch (err) { refactor = { error: err instanceof TypeError ? "Can't reach the local server." : err.message }; }
+  if (tab === 'refactor') render();
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { toast('Copy failed - use Download instead.'); }
+}
+function download(name, text) {
+  const file = name.replace(/^refactored:/, '');
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: file });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function showError(msg) {
+  if (result) render(); else placeholder();
+  $('out').insertAdjacentHTML('afterbegin', `<div class="notice err">${esc(msg)}</div>`);
+}
+function placeholder() {
+  $('out').innerHTML = `<div class="placeholder"><div class="brackets">{ }</div><h3>Explanation, edge cases &amp; tests appear here</h3>
+    <p>Paste code on the left or try a sample. Python, JavaScript and TypeScript tests are run on this computer and fixed automatically if they fail.</p></div>`;
+}
+placeholder(); syncGutter();
+</script>
+</body>
+</html>

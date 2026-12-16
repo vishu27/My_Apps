@@ -1,0 +1,16 @@
+{
+  "name": "code-explainer",
+  "version": "1.0.0",
+  "description": "Code Explainer & Instant Unit Test Generator: paste code, get a line-by-line walkthrough, edge-case issues, and a unit test file that is run and fixed locally.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}
