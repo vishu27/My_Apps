@@ -1,0 +1,37 @@
+Ticket ID,Created,Priority,Category,Status,Customer,First Response (hrs),CSAT
+T-2401,2024-03-05,High,Billing,Closed,Globex,11.8,3
+T-2402,2024-03-14,Medium,Shipping,Pending,Wayne Enterprises,6.8,
+T-2403,2024-03-22,High,Login / Access,Closed,Wayne Enterprises,2.1,2
+T-2404,2024-02-21,Medium,Login / Access,Resolved,Stark Industries,10.2,1
+T-2405,2024-02-25,High,Login / Access,Closed,Acme Co,3.2,3
+T-2406,2024-01-11,Urgent,Login / Access,Closed,Wayne Enterprises,8.8,4
+T-2407,2024-01-10,Urgent,Billing,Closed,Umbrella,7.3,2
+T-2408,2024-03-23,High,Login / Access,Closed,Wayne Enterprises,6.0,1
+T-2409,2024-01-05,Urgent,Shipping,Resolved,Globex,4.7,3
+T-2410,2024-03-20,Medium,Feature Request,Pending,Initech,15.4,
+T-2411,2024-02-03,Medium,Bug,Closed,Initech,9.6,2
+T-2412,2024-01-07,Low,Billing,Open,Globex,16.7,
+T-2413,2024-03-12,Urgent,Shipping,Open,Initech,2.8,
+T-2414,2024-03-22,High,Bug,Resolved,Umbrella,4.6,5
+T-2415,2024-03-08,Medium,Billing,Closed,Globex,13.5,5
+T-2416,2024-02-01,Low,Bug,Closed,Globex,33.8,1
+T-2417,2024-01-05,High,Billing,Closed,Wayne Enterprises,9.7,4
+T-2418,2024-03-16,High,Login / Access,Pending,Wayne Enterprises,11.3,
+T-2419,2024-03-15,Low,Bug,Closed,Umbrella,28.7,4
+T-2420,2024-03-23,High,Shipping,Resolved,Wayne Enterprises,9.5,5
+T-2421,2024-02-28,Low,Billing,Resolved,Initech,16.7,5
+T-2422,2024-01-06,Urgent,Shipping,Pending,Initech,6.9,
+T-2423,2024-01-14,Urgent,Feature Request,Resolved,Acme Co,2.7,3
+T-2424,2024-03-18,Medium,Feature Request,Pending,Wayne Enterprises,7.5,
+T-2425,2024-03-22,Medium,Feature Request,Closed,Umbrella,7.0,1
+T-2426,2024-02-18,Medium,Feature Request,Resolved,Initech,11.9,4
+T-2427,2024-02-08,Medium,Login / Access,Pending,Initech,13.4,
+T-2428,2024-03-26,Low,Bug,Resolved,Wayne Enterprises,9.0,1
+T-2429,2024-02-23,Low,Login / Access,Resolved,Umbrella,22.6,2
+T-2430,2024-02-21,Urgent,Bug,Resolved,Globex,5.6,4
+T-2431,2024-02-23,Low,Feature Request,Closed,Acme Co,10.3,4
+T-2432,2024-02-25,Medium,Bug,Open,Globex,11.4,
+T-2433,2024-03-07,Medium,Shipping,Open,Globex,12.5,
+T-2434,2024-03-27,Urgent,Billing,Closed,Acme Co,3.3,2
+T-2435,2024-02-01,High,Billing,Open,Umbrella,2.6,
+T-2436,2024-03-21,Medium,Bug,Open,Stark Industries,10.7,

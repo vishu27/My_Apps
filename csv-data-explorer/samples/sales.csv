@@ -1,0 +1,49 @@
+Order ID,Order Date,Region,Category,Product,Units,Unit Cost,Revenue,Status,Sales Rep
+ORD-1001,22/05/2024,East,Office Supplies,Gel Pens (12pk),19,$6.75,$128.25,Pending,Ana Lopez
+ORD-1002,"Jun 20, 2024",South,Electronics,Wireless Mouse,6,$18.50,$111.00,Pending,Ben Carter
+ORD-1003,2024-06-13,West,Electronics,27in Monitor,17,$229.00,"$3,893.00",Delivered,Ana Lopez
+ORD-1004,10/01/2024,North,Software,Cloud Backup 1TB,17,$89.00,"$1,513.00",Pending,Ben Carter
+ORD-1005,"Apr 1, 2024",East,Office Supplies,Sticky Notes,6,$3.20,$19.20,Shipped,Divya Rao
+ORD-1006,2024-02-24,West,Office Supplies,Sticky Notes,17,$3.20,$54.40,Shipped,Ana Lopez
+ORD-1007,01/03/2024,West,Software,Antivirus 1yr,1,$39.99,,Delivered,Ben Carter
+ORD-1008,"Apr 23, 2024",East,Furniture,Standing Desk,15,$410.00,"$6,150.00",Shipped,Ana Lopez
+ORD-1009,2024-06-07,North,Furniture,Ergo Chair,19,$189.00,"$3,591.00",Pending,Chen Wei
+ORD-1010,16/03/2024,South,Electronics,Wireless Mouse,3,$18.50,$0.00,Cancelled,Ben Carter
+ORD-1011,"Jan 22, 2024",West,Furniture,Standing Desk,9,$410.00,"$3,690.00",Shipped,Ana Lopez
+ORD-1012,2024-04-14,North,Office Supplies,Gel Pens (12pk),N/A,$6.75,$108.00,Shipped,Ana Lopez
+ORD-1013,24/06/2024,North,Furniture,Standing Desk,6,$410.00,"$2,460.00",Shipped,Ethan Brooks
+ORD-1014,"Jan 24, 2024",South,Office Supplies,Gel Pens (12pk),3,$6.75,$20.25,Pending,Divya Rao
+ORD-1015,2024-01-13,West,Office Supplies,Sticky Notes,7,$3.20,$22.40,Delivered,Ben Carter
+ORD-1016,16/01/2024,West,Office Supplies,Gel Pens (12pk),2,$6.75,$13.50,Shipped,Ana Lopez
+ORD-1017,"Apr 15, 2024",East,Software,Cloud Backup 1TB,13,$89.00,"$1,157.00",Shipped,Ben Carter
+ORD-1018,2024-06-18,East,Electronics,Wireless Mouse,7,$18.50,$129.50,Delivered,Ben Carter
+ORD-1019,16/01/2024,East,Office Supplies,Sticky Notes,6,$3.20,$19.20, pending ,Ben Carter
+ORD-1020,"Jan 7, 2024",South,Software,Cloud Backup 1TB,4,$89.00,$356.00,Delivered,Ben Carter
+ORD-1021,2024-02-10,West,Software,Antivirus 1yr,2,$39.99,$79.98,Delivered,Ana Lopez
+ORD-1022,22/02/2024,South,Software,Antivirus 1yr,15,$39.99,$599.85,Delivered,Chen Wei
+ORD-1023,"May 12, 2024",East,Furniture,Desk Lamp,15,$27.90,$418.50,Delivered,Divya Rao
+ORD-1024,2024-01-25,East,Software,Design Suite,2,$299.00,$598.00,Shipped,Ethan Brooks
+ORD-1025,12/01/2024,North,Software,Cloud Backup 1TB,18,USD 410.00,"$1,602.00",Shipped,Chen Wei
+ORD-1026,"May 19, 2024",West,Office Supplies,Gel Pens (12pk),17,$6.75,$114.75,Delivered,Chen Wei
+ORD-1027,2024-01-06,North,Furniture,Ergo Chair,4,$189.00,$756.00,Pending,Ana Lopez
+ORD-1028,05/01/2024,East,Office Supplies,Printer Paper (box),4,$24.00,$96.00,Pending,Ben Carter
+ORD-1029,"Apr 24, 2024",South,Furniture,Desk Lamp,8,$27.90,$223.20,Pending,Ana Lopez
+ORD-1030,2024-04-05,East,Electronics,Wireless Mouse,8,$18.50,$148.00,Pending,Ben Carter
+ORD-1031,05/05/2024,West,Electronics,USB-C Hub,9,$32.00,,Pending,Chen Wei
+ORD-1032,"Jan 28, 2024",East,Software,Antivirus 1yr,14,$39.99,$559.86,Shipped,Ben Carter
+ORD-1033,2024-01-02,South,Office Supplies,Sticky Notes,20,$3.20,$64.00,Shipped,Ben Carter
+ORD-1034,17/02/2024,North,Electronics,Noise-Cancel Headphones,4,$145.00,$580.00,Shipped,Chen Wei
+ORD-1035,"May 24, 2024",West,Furniture,Ergo Chair,13,$189.00,"$2,457.00",Delivered,Ethan Brooks
+ORD-1036,2024-01-26,West,Office Supplies,Gel Pens (12pk),8,$6.75,$54.00,Shipped,Ben Carter
+ORD-1037,18/05/2024,East,Office Supplies,Gel Pens (12pk),19,$6.75,$128.25,Delivered,Ethan Brooks
+ORD-1038,"Jan 26, 2024",East,Electronics,Wireless Mouse,13,$18.50,$240.50,Delivered,Chen Wei
+ORD-1039,2024-02-18,East,Office Supplies,Gel Pens (12pk),5,$6.75,$33.75,Shipped,Divya Rao
+ORD-1040,27/01/2024,West,Office Supplies,Sticky Notes,20,$3.20,$64.00,Delivered,Ana Lopez
+ORD-1041,"Jan 9, 2024",West,Software,Design Suite,6,$299.00,"$1,794.00",Shipped,Ben Carter
+ORD-1042,2024-02-02,South,Furniture,Ergo Chair,9,$189.00,"$1,701.00",Shipped,Divya Rao
+ORD-1043,08/02/2024,West,Software,Cloud Backup 1TB,4,$89.00,$356.00,Delivered,Ana Lopez
+ORD-1044,"Mar 25, 2024",South,Furniture,Desk Lamp,6,$27.90,$167.40,Pending,Chen Wei
+ORD-1045,2024-01-22,North,Software,Antivirus 1yr,14,$39.99,$559.86,Shipped,Ethan Brooks
+ORD-1046,03/06/2024,South,Electronics,Wireless Mouse,17,$18.50,$0.00,Cancelled,Divya Rao
+ORD-1047,"Mar 4, 2024",West,Office Supplies,Gel Pens (12pk),8,$6.75,$0.00,Cancelled,Ana Lopez
+ORD-1048,2024-05-10,West,Office Supplies,Printer Paper (box),4,$24.00,$96.00,Pending,Ethan Brooks
