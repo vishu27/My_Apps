@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import tokenize
+from collections import Counter
 
 SKIP_DIRS = {".git", ".hg", ".venv", "venv", "env", "node_modules", "__pycache__", "build", "dist", ".tox", ".mypy_cache", ".watchdog"}
 TODO_RE = re.compile(r"#\s*(TODO|FIXME|XXX)\b[:\s]*(.*)", re.IGNORECASE)
@@ -43,7 +44,7 @@ def missing_hints(fn, in_class):
 def scan_file(path, rel):
     with open(path, "rb") as f:
         raw = f.read()
-    src = raw.decode("utf-8", errors="replace")
+    src = raw.decode("utf-8-sig", errors="replace")  # a UTF-8 BOM is valid Python, not a syntax error
     issues = []
     try:
         tree = ast.parse(src, filename=rel)
@@ -114,8 +115,33 @@ def scan(root):
 TYPING_MODULES = {"typing", "typing_extensions", "collections.abc", "__future__", "types"}
 
 
+# Nodes allowed inside an annotation that a docs edit adds. Annotations on functions and module/class
+# variables are evaluated at runtime, so "def f(x: print('hi'))" would run code: anything beyond plain type
+# expressions (names, attributes, subscripts, literals, X | Y) counts as a code change.
+SAFE_ANN = (ast.Name, ast.Attribute, ast.Subscript, ast.Constant, ast.Tuple, ast.List, ast.Starred, ast.BinOp, ast.BitOr, ast.expr_context)
+
+
+def unsafe_annotation(ann):
+    for n in ast.walk(ann):
+        if not isinstance(n, SAFE_ANN) or (isinstance(n, ast.BinOp) and not isinstance(n.op, ast.BitOr)):
+            return True
+    return False
+
+
+def only_imports(body):
+    return all(isinstance(s, (ast.Import, ast.ImportFrom, ast.Pass)) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) for s in body)
+
+
 class Strip(ast.NodeTransformer):
-    """Remove everything a docstring/type-hint edit is allowed to touch."""
+    """Remove everything a docstring/type-hint edit is allowed to touch, and record what it removed."""
+
+    def __init__(self):
+        self.unsafe = []        # ast.dump of annotations that are not plain type expressions
+        self.typing_names = set()  # names bound by the typing imports that were removed
+
+    def _ann(self, ann):
+        if ann is not None and unsafe_annotation(ann):
+            self.unsafe.append(ast.dump(ann))
 
     def _strip_doc(self, node):
         body = node.body
@@ -128,10 +154,16 @@ class Strip(ast.NodeTransformer):
         return self._strip_doc(node)
 
     def visit_ClassDef(self, node):
+        # Annotated class attributes are fields in dataclasses, NamedTuples, TypedDicts, pydantic models...:
+        # adding or removing one changes behaviour, so in a class body an annotation's presence is kept.
+        for child in node.body:
+            if isinstance(child, ast.AnnAssign):
+                child._class_field = True
         self.generic_visit(node)
         return self._strip_doc(node)
 
     def _fn(self, node):
+        self._ann(node.returns)
         self.generic_visit(node)
         node.returns = None
         if hasattr(node, "type_params"):
@@ -142,50 +174,89 @@ class Strip(ast.NodeTransformer):
     visit_AsyncFunctionDef = _fn
 
     def visit_arg(self, node):
+        self._ann(node.annotation)
         node.annotation = None
         return node
 
     def visit_AnnAssign(self, node):
+        self._ann(node.annotation)
+        if getattr(node, "_class_field", False):
+            node.annotation = ast.Constant(value="<annotation>")
+            if node.value is not None:
+                node.value = self.visit(node.value)
+            return node
         # "x: int = 1" -> "x = 1"; a bare "x: int" (no value) only annotates, so it disappears
         if node.value is None:
             return None
         return ast.copy_location(ast.Assign(targets=[node.target], value=self.visit(node.value)), node)
 
     def visit_ImportFrom(self, node):
-        return None if (node.module or "") in TYPING_MODULES else node
+        if (node.module or "") in TYPING_MODULES:
+            self.typing_names.update(a.asname or a.name for a in node.names)
+            return None
+        return node
 
     def visit_Import(self, node):
         names = [a for a in node.names if a.name not in TYPING_MODULES]
+        self.typing_names.update((a.asname or a.name.split(".")[0]) for a in node.names if a.name in TYPING_MODULES)
         if not names:
             return None
         node.names = names
         return node
 
     def visit_If(self, node):
-        # "if TYPE_CHECKING:" blocks only hold typing imports
+        # "if TYPE_CHECKING:" blocks hold typing-only imports; strip them only when that is all they hold
+        # (an "else:" branch, or any other statement, runs at runtime and stays part of the code).
         t = node.test
-        if (isinstance(t, ast.Name) and t.id == "TYPE_CHECKING") or (isinstance(t, ast.Attribute) and t.attr == "TYPE_CHECKING"):
+        is_tc = (isinstance(t, ast.Name) and t.id == "TYPE_CHECKING") or (isinstance(t, ast.Attribute) and t.attr == "TYPE_CHECKING")
+        if is_tc and not node.orelse and only_imports(node.body):
             return None
         return self.generic_visit(node)
 
 
+def bound_names(tree):
+    """Every identifier the (stripped) code reads or binds."""
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name):
+            out.add(n.id)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+        elif isinstance(n, ast.arg):
+            out.add(n.arg)
+        elif isinstance(n, ast.alias):
+            out.add(n.asname or n.name.split(".")[0])
+    return out
+
+
 def normalized(src):
     tree = ast.parse(src)
-    tree = Strip().visit(tree)
+    st = Strip()
+    tree = st.visit(tree)
     ast.fix_missing_locations(tree)
-    return ast.dump(tree, annotate_fields=True, include_attributes=False)
+    return ast.dump(tree, annotate_fields=True, include_attributes=False), st, tree
 
 
 def same(payload):
+    before_src, after_src = (payload["before"] or "").lstrip("\ufeff"), (payload["after"] or "").lstrip("\ufeff")
     try:
-        ast.parse(payload["after"])
+        ast.parse(after_src)
     except SyntaxError as e:
         return {"same": False, "syntax_error": f"line {e.lineno}: {e.msg}"}
     try:
-        a, b = normalized(payload["before"]), normalized(payload["after"])
+        a, sa, _ = normalized(before_src)
+        b, sb, tb = normalized(after_src)
     except SyntaxError as e:
         return {"same": False, "syntax_error": f"original does not parse: {e.msg}"}
-    return {"same": a == b}
+    if a != b:
+        return {"same": False, "why": "the code (not just docs/annotations) changed"}
+    new_unsafe = Counter(sb.unsafe) - Counter(sa.unsafe)
+    if new_unsafe:
+        return {"same": False, "why": "an annotation contains code that runs (calls, lambdas, operators...): use plain type expressions"}
+    shadow = (sb.typing_names - sa.typing_names) & bound_names(tb)
+    if shadow:
+        return {"same": False, "why": f"a typing import would shadow a name the code uses: {', '.join(sorted(shadow))}"}
+    return {"same": True}
 
 
 def main():
@@ -194,7 +265,7 @@ def main():
     elif len(sys.argv) == 2 and sys.argv[1] == "same":
         print(json.dumps(same(json.loads(sys.stdin.buffer.read().decode("utf-8")))))
     elif len(sys.argv) == 2 and sys.argv[1] == "syntax":
-        src = sys.stdin.buffer.read().decode("utf-8")
+        src = sys.stdin.buffer.read().decode("utf-8-sig")
         try:
             ast.parse(src)
             print(json.dumps({"ok": True}))

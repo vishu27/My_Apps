@@ -95,7 +95,8 @@ export async function executeTool(ctx, name, input) {
       if (fs.statSync(p.full).size > 400_000) return { error: `${p.rel} is too large to read.` };
       const lines = fs.readFileSync(p.full, "utf8").replace(/\r\n/g, "\n").split("\n");
       const from = Math.max(1, input.start_line || 1);
-      const to = Math.min(lines.length, input.end_line || lines.length, from + 399);
+      if (from > lines.length) return { error: `${p.rel} has only ${lines.length} lines.` };
+      const to = Math.max(from, Math.min(lines.length, input.end_line || lines.length, from + 399));
       return { result: `${p.rel} (lines ${from}-${to} of ${lines.length})\n${numbered(lines.slice(from - 1, to).join("\n"), from)}` };
     }
 
@@ -113,7 +114,10 @@ export async function executeTool(ctx, name, input) {
       if (why) return { error: `Not allowed: ${why}.` };
       if (issue.kind !== "failing_test" && p.rel !== issue.file) return { error: `This issue is about ${issue.file}; edit only that file.` };
       if (!fs.existsSync(p.full)) return { error: `No such file: ${p.rel}` };
-      const original = fs.readFileSync(p.full, "utf8");
+      const raw = fs.readFileSync(p.full);
+      const original = raw.toString("utf8");
+      // Never rewrite a file we can't round-trip: a Latin-1/cp1252 file would come back with U+FFFD in it.
+      if (!Buffer.from(original, "utf8").equals(raw)) return { error: `${p.rel} is not valid UTF-8, so it can't be edited safely. Skip this issue.` };
       // Match on LF text (the model sees LF lines) and write back with the file's own line endings.
       const eol = original.includes("\r\n") ? "\r\n" : "\n";
       const before = original.replace(/\r\n/g, "\n");
@@ -129,7 +133,7 @@ export async function executeTool(ctx, name, input) {
       if (!syn.ok) return { error: `That edit would not compile: ${syn.error}. Nothing was changed.` };
       if (issue.kind === "docs") {
         const same = await sameCode(before, after);
-        if (!same.same) return { error: "Rejected: this changes code behaviour. Documentation issues may only add docstrings, type annotations and typing imports - nothing else (no renames, defaults, logic or formatting of code). Nothing was changed." };
+        if (!same.same) return { error: `Rejected: ${same.why || same.syntax_error || same.error || "this changes code behaviour"}. Documentation issues may only add docstrings, plain type annotations on functions and typing imports - nothing else (no renames, defaults, logic, class-attribute annotations or formatting of code). Nothing was changed.` };
       } else if (changedLines(before, after) > MAX_CHANGED_LINES) {
         return { error: `Rejected: the edit changes more than ${MAX_CHANGED_LINES} lines. That is too big for an unattended fix - make it smaller or skip_issue.` };
       }
@@ -155,9 +159,12 @@ export async function executeTool(ctx, name, input) {
       const summary = String(input.summary || "").trim();
       if (summary.length < 10) return { error: "Write a short summary of the change." };
       if (issue.kind === "todo") {
+        // Compare with the file before this issue's first edit, so a second TODO with the same text doesn't block it.
         const text = fs.readFileSync(safePath(ctx.wt, issue.file).full, "utf8");
+        const start = ctx.snapshots.get(issue.file) ?? text;
         const marker = issue.items[0].detail.replace(/^\w+:\s*/, "").slice(0, 40);
-        if (marker && text.includes(marker)) return { error: "The TODO comment is still in the file. Remove it (the work is done) before marking the issue fixed." };
+        const n = (s) => (marker ? s.split(marker).length - 1 : 0);
+        if (marker && n(text) >= n(start)) return { error: "The TODO comment is still in the file. Remove it (the work is done) before marking the issue fixed." };
       }
       if (issue.kind === "failing_test") {
         const t = await runTests(ctx.wt, ctx.config);

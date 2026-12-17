@@ -118,6 +118,33 @@ The request checks also passed: model, effort, strict tools, `cache_control`, `f
 | Event rows in the activity feed picked up the checklist card style (`.issue` class clash). | Event classes are prefixed `k-`. |
 | Duplicate log lines for edits and reverts. | One line per tool call, plus the revert line. |
 
+### Bug review (second pass)
+
+I probed the edge cases with scripts. Every row below failed before the fix and passes after it.
+
+| # | Bug (what the probe showed) | Fix |
+|---|---|---|
+| 1 | **The docs-only check could be bypassed.** `if TYPE_CHECKING: pass` followed by `else: <code>` was accepted, and the `else` branch runs at runtime. | A `TYPE_CHECKING` block is ignored only when it has no `else` and holds nothing but imports. |
+| 2 | An annotation that runs code (`def f(x: print('boom'))`) passed as a "type hint". Annotations are evaluated when the function is defined. | New annotations must be plain type expressions: names, attributes, subscripts, literals and `X \| Y`. |
+| 3 | Changing `x = 1` to `x: int = 1` in a `@dataclass` passed as a docs edit, but it turns a class attribute into a constructor field. | Annotations directly in a class body count as code: adding or removing one is a behaviour change. |
+| 4 | `from typing import Any as json` passed, but it shadows the real `json` module. | A new typing import may not bind a name the code already uses. |
+| 5 | A valid file that starts with a UTF-8 BOM was reported as a syntax error, and every edit to it was refused ("would not compile"). | The scanner and the syntax/AST checks read UTF-8 with or without a BOM. |
+| 6 | Editing a Latin-1/cp1252 file silently replaced `é` with `U+FFFD`, corrupting it. | `replace_in_file` refuses a file that doesn't round-trip as UTF-8 and tells the agent to skip. |
+| 7 | When a file had two TODOs with the same text, `mark_fixed` was refused forever after fixing one of them. | The check now counts the TODO text before and after the issue's edits instead of looking for any match. |
+| 8 | `read_file` with `start_line` past the end returned a backwards range ("lines 50-4"). | It returns a clear error ("has only N lines"). |
+| 9 | **Watch mode:** a commit made while a run was busy was never auto-run, and checking out a `watchdog/*` branch started a run on the watchdog's own branch. | During a run the old HEAD is kept, so the commit triggers a run when the current one ends. The watchdog's own branches are ignored. |
+| 10 | If the test suite timed out before any edit, every edit was "reverted" for a timeout. | The run stops at the baseline with a clear message (raise `test_timeout_seconds`). |
+| 11 | Child-process output was decoded chunk by chunk, so a multi-byte character split across chunks was mangled. Scanner output over 400 KB was cut off and crashed `JSON.parse`. | Output is now decoded as a UTF-8 stream, the scanner gets a 50 MB limit, and unreadable output gives a clear error. |
+
+The system prompt now covers `syntax_error` issues and spells out the class-attribute rule; PROMPTS.md shows the updated text.
+
+**Re-tested after the fixes:**
+- **Demo CLI run:** 3 fixed, I-08 auto-reverted and skipped, tests 16/1 failing → 16/1 failing.
+- **Scripted fake-API run:** I-01 fixed. I-02's behaviour-changing "doc" edit was rejected, then fixed. The test-file edit was refused, the I-08 edit was auto-reverted, and the credit error stopped the run. Tests went from 1 failing to 0.
+- **HTTP guards:** wrong Host 403, cross-origin 403, non-JSON body 415.
+- **Watch probe:** a commit made mid-run starts a run afterwards; a `watchdog/*` branch is ignored.
+- **Hanging-suite probe:** the run stops at the baseline and no branch is left behind.
+
 ## Files
 
 ```

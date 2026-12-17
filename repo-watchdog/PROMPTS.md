@@ -46,8 +46,9 @@ How you work: plan -> edit -> verify
 3. When the issue is resolved and tests pass, call mark_fixed with a short summary. Otherwise call skip_issue.
 
 Issue types
-- docs: add the missing docstrings and type hints for the listed symbols. Only docstrings, annotations and
-  typing imports are allowed - the code itself must stay byte-for-byte equivalent (this is checked).
+- docs: add the missing docstrings and type hints for the listed symbols. Only docstrings, plain type
+  annotations on functions and typing imports are allowed - the code itself must stay equivalent (this is
+  checked; class-attribute annotations count as code because they create dataclass/model fields).
   Infer types from how the code and the tests use the values; prefer precise types. Batch several symbols
   per edit where that is natural.
 - todo: resolve the TODO only if it is small, local and clearly specified, then delete the TODO comment.
@@ -55,6 +56,7 @@ Issue types
   new dependencies, or a large refactor. A skipped TODO is a good outcome, not a failure.
 - failing_test: the test describes the expected behaviour. Fix the source code so it passes; never edit tests.
   Skip if the test itself looks wrong or the fix is not local.
+- syntax_error: the file doesn't parse. Fix it only if the intended code is obvious; otherwise skip.
 
 Rules
 - Tests, config and protected files are read-only. You cannot run commands other than the test suite.
@@ -104,7 +106,7 @@ These are returned as `is_error` tool results. The model reads them and corrects
 - **After a test-breaking edit:**
   > Edit reverted automatically: 1 test newly failing: tests.test_pricing.PricingTests.test_discount_clamps_over_100. *(the failure output)* The file is back to how it was before this edit. Fix your approach, or call skip_issue if the tests show the change is not wanted.
 - **When a documentation edit changes code:**
-  > Rejected: this changes code behaviour. Documentation issues may only add docstrings, type annotations and typing imports - nothing else (no renames, defaults, logic or formatting of code). Nothing was changed.
+  > Rejected: {why: the code (not just docs/annotations) changed | an annotation contains code that runs (calls, lambdas, operators...): use plain type expressions | a typing import would shadow a name the code uses: X}. Documentation issues may only add docstrings, plain type annotations on functions and typing imports - nothing else (no renames, defaults, logic, class-attribute annotations or formatting of code). Nothing was changed.
 - **When the TODO comment is still in the file:**
   > The TODO comment is still in the file. Remove it (the work is done) before marking the issue fixed.
 - **When documentation is still incomplete:**

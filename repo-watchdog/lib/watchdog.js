@@ -93,9 +93,14 @@ export class Watchdog {
     try {
       const sig = await this.signature();
       if (this.sig && sig.files !== this.sig.files) { this.event("watch", "Change detected: rescanning."); await this.rescan(); }
-      if (this.sig && sig.head !== this.sig.head && this.s.settings.auto_fix && !this.current) {
-        this.event("watch", `New commit ${sig.head.slice(0, 7)}: starting a run.`);
-        this.start().catch((err) => this.event("error", err.message));
+      if (this.sig && sig.head !== this.sig.head && this.s.settings.auto_fix) {
+        const branch = (await git(this.s.repo_path, ["rev-parse", "--abbrev-ref", "HEAD"], { allowFail: true })).stdout.trim();
+        if (branch.startsWith("watchdog/")) this.event("watch", `HEAD is on the watchdog's own branch ${branch}: not starting a run on it.`);
+        else if (this.current) { sig.head = this.sig.head; } // a run is busy: keep the old HEAD so this commit triggers a run afterwards
+        else {
+          this.event("watch", `New commit ${sig.head.slice(0, 7)}: starting a run.`);
+          this.start().catch((err) => this.event("error", err.message));
+        }
       }
       this.sig = sig;
     } catch (err) { this.event("warn", `Watch: ${err.message}`); }
@@ -154,6 +159,7 @@ export class Watchdog {
       created = true;
       run.phase = "baseline";
       const base = await runTests(wt, repo.config);
+      if (base.timedOut) throw new UserError(400, `The test suite timed out after ${repo.config.test_timeout_seconds} s before any edit, so edits can't be verified. Raise "test_timeout_seconds" in .watchdog.json or fix the hanging test.`);
       if (base.ran === 0 && !base.ok) throw new UserError(400, `The test command didn't run any tests (exit ${base.code}). Check "test_command" in .watchdog.json.\n${base.output.slice(0, 600)}`);
       run.tests_before = { summary: summarize(base), ran: base.ran, failed: base.failed.map((f) => f.id), ms: base.ms };
       this.event("verify", `Baseline: ${summarize(base)}${base.failed.length ? ` (${base.failed.map((f) => f.id.split(".").pop()).join(", ")})` : ""} in ${base.ms} ms.`);

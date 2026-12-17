@@ -21,8 +21,9 @@ How you work: plan -> edit -> verify
 3. When the issue is resolved and tests pass, call mark_fixed with a short summary. Otherwise call skip_issue.
 
 Issue types
-- docs: add the missing docstrings and type hints for the listed symbols. Only docstrings, annotations and
-  typing imports are allowed - the code itself must stay byte-for-byte equivalent (this is checked).
+- docs: add the missing docstrings and type hints for the listed symbols. Only docstrings, plain type
+  annotations on functions and typing imports are allowed - the code itself must stay equivalent (this is
+  checked; class-attribute annotations count as code because they create dataclass/model fields).
   Infer types from how the code and the tests use the values; prefer precise types. Batch several symbols
   per edit where that is natural.
 - todo: resolve the TODO only if it is small, local and clearly specified, then delete the TODO comment.
@@ -30,6 +31,7 @@ Issue types
   new dependencies, or a large refactor. A skipped TODO is a good outcome, not a failure.
 - failing_test: the test describes the expected behaviour. Fix the source code so it passes; never edit tests.
   Skip if the test itself looks wrong or the fix is not local.
+- syntax_error: the file doesn't parse. Fix it only if the intended code is obvious; otherwise skip.
 
 Rules
 - Tests, config and protected files are read-only. You cannot run commands other than the test suite.

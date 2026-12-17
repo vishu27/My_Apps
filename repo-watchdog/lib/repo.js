@@ -52,9 +52,11 @@ function pick(u) {
 
 /** Scan with the Python helper; group into issues the agent works on. */
 export async function scan(root) {
-  const r = await run(PYTHON, [PYSCAN, "scan", root], { timeout: 60_000 });
-  if (r.code !== 0) throw new UserError(500, `Scanner failed: ${(r.stderr || r.stdout).trim().split("\n").pop() || `exit ${r.code}`}. Is Python 3 installed (set PYTHON=... if it isn't on PATH)?`);
-  const { files, issues } = JSON.parse(r.stdout);
+  const r = await run(PYTHON, [PYSCAN, "scan", root], { timeout: 120_000, maxOutput: 50_000_000 });
+  if (r.code !== 0) throw new UserError(500, `Scanner failed: ${r.timedOut ? "timed out" : (r.stderr || r.stdout).trim().split("\n").pop() || `exit ${r.code}`}. Is Python 3 installed (set PYTHON=... if it isn't on PATH)?`);
+  let parsed;
+  try { parsed = JSON.parse(r.stdout); } catch { throw new UserError(500, `Scanner output couldn't be read${r.truncated ? " (the repository is too large)" : ""}.`); }
+  const { files, issues } = parsed;
   return { files, findings: issues };
 }
 
@@ -184,7 +186,7 @@ export function safePath(root, rel) {
 
 /** Python AST invariance: identical apart from docstrings, annotations and typing imports? */
 export async function sameCode(before, after) {
-  const r = await run(PYTHON, [PYSCAN, "same"], { input: JSON.stringify({ before, after }), timeout: 30_000 });
+  const r = await run(PYTHON, [PYSCAN, "same"], { input: JSON.stringify({ before, after }), timeout: 30_000, maxOutput: 1_000_000 });
   if (r.code !== 0) return { same: false, error: (r.stderr || "checker failed").trim().split("\n").pop() };
   return JSON.parse(r.stdout);
 }
