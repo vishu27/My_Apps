@@ -1,0 +1,8 @@
+node_modules/
+.env
+*.log
+__pycache__/
+/state/
+/output/
+/worktrees/
+/workspace/

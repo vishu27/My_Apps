@@ -1,0 +1,6 @@
+{
+  "test_command": ["python", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"],
+  "protected": ["tests/", ".watchdog", ".watchdog.json", "setup.py", "pyproject.toml"],
+  "max_issues": 25,
+  "fix_failing_tests": true
+}

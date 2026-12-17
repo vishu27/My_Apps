@@ -1,0 +1,116 @@
+// Completion: WATCHDOG_REPORT.md, a ready-to-merge PR description, the diff, and notifications
+// (Windows toast, webhook, terminal summary). Built in code from the run record, so nothing is invented.
+
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const KIND = { docs: "Documentation", todo: "TODO", failing_test: "Failing test", syntax_error: "Syntax error" };
+const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
+
+export function counts(run) {
+  const c = { fixed: 0, skipped: 0, unresolved: 0, open: 0 };
+  for (const i of run.issues) c[i.status] = (c[i.status] || 0) + 1;
+  return c;
+}
+
+export function renderReport(run) {
+  const c = counts(run);
+  const L = [`# Repo Watchdog report - ${run.repo.name}`, ""];
+  L.push(`Run ${run.id} · ${new Date(run.started_at).toLocaleString()} · ${run.mode === "ai" ? `Claude ${run.model}` : "demo mode (heuristics)"} · ${Math.round((run.ms || 0) / 1000)} s`, "");
+  L.push(`**${c.fixed} fixed**, ${c.skipped} skipped for human judgment${c.unresolved ? `, ${c.unresolved} unresolved (rolled back)` : ""}${run.reverts ? ` · ${run.reverts} edit${run.reverts > 1 ? "s" : ""} auto-reverted because they broke tests` : ""}.`, "");
+  L.push(`- Branch: \`${run.branch}\`${run.commit ? ` (commit \`${run.commit}\`)` : " (no verified fixes: branch deleted)"}, based on \`${run.repo.branch}\` @ \`${run.repo.head.slice(0, 7)}\``);
+  L.push(`- Tests before: ${run.tests_before.summary} · after: ${run.tests_after?.summary || "-"}`);
+  if (run.repo.dirty) L.push(`- Note: the working tree had ${run.repo.dirty} uncommitted change(s); the watchdog worked on the last commit only.`);
+  if (run.stopped) L.push("- The run was stopped early by you.");
+  L.push("");
+  const section = (title, list, render) => { if (!list.length) return; L.push(`## ${title}`, ""); list.forEach((i) => L.push(render(i))); L.push(""); };
+  section("✅ Fixed and verified", run.issues.filter((i) => i.status === "fixed"), (i) => `- **${i.id} ${KIND[i.kind]}** \`${i.file || i.test?.file || ""}\` - ${i.title}\n  ${i.summary}${i.remaining?.length ? `\n  _Still open: ${i.remaining.join("; ")}_` : ""}`);
+  section("🧑‍⚖️ Skipped for human judgment", run.issues.filter((i) => i.status === "skipped"), (i) => `- **${i.id} ${KIND[i.kind]}** \`${i.file || i.test?.file || ""}${i.line ? `:${i.line}` : ""}\` - ${i.title}\n  Why: ${i.reason}${i.suggestion ? `\n  Next step: ${i.suggestion}` : ""}`);
+  section("⚠️ Unresolved (edits rolled back)", run.issues.filter((i) => i.status === "unresolved" || i.status === "open"), (i) => `- **${i.id} ${KIND[i.kind]}** \`${i.file || ""}\` - ${i.title}: ${i.reason || "not attempted"}`);
+  if (run.reverted_edits?.length) {
+    L.push("## ↩️ Auto-reverted edits", "", "| Issue | File | Why |", "|---|---|---|");
+    for (const r of run.reverted_edits) L.push(`| ${r.issue} | ${cell(r.file)} | ${cell(r.why)} |`);
+    L.push("");
+  }
+  L.push("## Diff", "", run.diff ? "```diff\n" + run.diff.trimEnd() + "\n```" : "_No changes._", "");
+  return L.join("\n");
+}
+
+export function renderPR(run) {
+  const fixed = run.issues.filter((i) => i.status === "fixed");
+  const skipped = run.issues.filter((i) => i.status === "skipped");
+  const byKind = (k) => fixed.filter((i) => i.kind === k);
+  const L = [`## Repo Watchdog: ${fixed.length} verified fix${fixed.length === 1 ? "" : "es"} for ${run.repo.name}`, ""];
+  L.push("### What changed", "");
+  for (const [k, label] of [["failing_test", "Bug fixes (previously failing tests)"], ["todo", "Resolved TODOs"], ["docs", "Docstrings and type hints"], ["syntax_error", "Syntax fixes"]]) {
+    const list = byKind(k);
+    if (!list.length) continue;
+    L.push(`**${label}**`);
+    for (const i of list) L.push(`- \`${i.file || i.test?.file}\`: ${i.summary}`);
+    L.push("");
+  }
+  L.push("### Why it is safe", "");
+  L.push("- Every edit was verified by the full test suite right after it was made; edits that broke a test were reverted automatically" + (run.reverts ? ` (${run.reverts} this run)` : "") + ".");
+  if (byKind("docs").length) L.push("- Documentation edits were checked to leave the code unchanged (identical Python AST apart from docstrings, annotations and typing imports).");
+  L.push("- Tests and protected files were not modified.");
+  L.push(`- Tests: before ${run.tests_before.summary}; after ${run.tests_after?.summary}.`, "");
+  if (skipped.length) {
+    L.push("### Left for a human", "");
+    for (const i of skipped) L.push(`- \`${i.file || i.test?.file}${i.line ? `:${i.line}` : ""}\` ${i.title} - ${i.reason}`);
+    L.push("");
+  }
+  L.push("### Review checklist", "", "- [ ] Read the diff (docstrings describe the real behaviour)", "- [ ] Type hints match how callers use these functions", ...(byKind("todo").length || byKind("failing_test").length ? ["- [ ] Behaviour changes from resolved TODOs / bug fixes are wanted"] : []), "- [ ] CI is green on this branch", "");
+  L.push(`_Generated by Repo Watchdog on branch \`${run.branch}\`._`);
+  return L.join("\n");
+}
+
+export function writeRunFiles(dir, run) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "WATCHDOG_REPORT.md"), renderReport(run));
+  fs.writeFileSync(path.join(dir, "PR_DESCRIPTION.md"), renderPR(run));
+  fs.writeFileSync(path.join(dir, "changes.diff"), run.diff || "");
+  return dir;
+}
+
+export function terminalSummary(run) {
+  const c = counts(run);
+  const lines = [`Repo Watchdog - ${run.repo.name}: ${c.fixed} fixed, ${c.skipped} skipped for human judgment${c.unresolved ? `, ${c.unresolved} unresolved` : ""}${run.reverts ? `, ${run.reverts} edits auto-reverted` : ""}`];
+  if (run.commit) lines.push(`Branch ${run.branch} @ ${run.commit}  (git diff ${run.repo.branch}...${run.branch})`);
+  for (const i of run.issues) lines.push(`  ${{ fixed: "✔", skipped: "⏭", unresolved: "✖", open: "·" }[i.status] || "·"} ${i.id} ${i.title}${i.status === "skipped" ? `  -> ${i.reason}` : ""}`);
+  lines.push(`Tests: ${run.tests_before.summary}  ->  ${run.tests_after?.summary}`);
+  return lines.join("\n");
+}
+
+export function desktopToast(title, body) {
+  if (process.platform !== "win32") return Promise.resolve({ ok: false, detail: "desktop toast is Windows-only" });
+  const script = [
+    "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null",
+    "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
+    "$x = $t.GetElementsByTagName('text')",
+    "$x.Item(0).AppendChild($t.CreateTextNode($env:RW_TITLE)) | Out-Null",
+    "$x.Item(1).AppendChild($t.CreateTextNode($env:RW_BODY)) | Out-Null",
+    "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'",
+    "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($t))",
+  ].join("; ");
+  const env = { ...process.env, RW_TITLE: title.slice(0, 120), RW_BODY: body.slice(0, 240) };
+  for (const k of Object.keys(env)) if (/^ANTHROPIC_/i.test(k)) delete env[k];
+  return new Promise((resolve) => {
+    const p = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], { env, windowsHide: true });
+    let err = "";
+    p.stderr.on("data", (d) => { err += d; });
+    const timer = setTimeout(() => { p.kill(); resolve({ ok: false, detail: "timed out" }); }, 15_000);
+    p.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, detail: e.message }); });
+    p.on("close", (code) => { clearTimeout(timer); resolve(code === 0 && !err.trim() ? { ok: true, detail: "shown" } : { ok: false, detail: err.trim().split("\n")[0] || `exit ${code}` }); });
+  });
+}
+
+export async function postWebhook(url, text) {
+  let u;
+  try { u = new URL(url); } catch { return { ok: false, detail: "invalid URL" }; }
+  if (!/^https?:$/.test(u.protocol)) return { ok: false, detail: "only http(s) webhooks" };
+  try {
+    const res = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 3800) }), signal: AbortSignal.timeout(8000) });
+    return { ok: res.ok, detail: `HTTP ${res.status}` };
+  } catch (err) { return { ok: false, detail: err.name === "TimeoutError" ? "timed out" : err.message }; }
+}
