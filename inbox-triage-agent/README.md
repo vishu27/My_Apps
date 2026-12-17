@@ -111,6 +111,33 @@ The prompts and their reasoning are in [PROMPTS.md](PROMPTS.md). In short:
   - weekend slot.
 - **HTTP guards:** a foreign `Origin` gets 403, a non-JSON POST gets 415, and a foreign `Host` header gets 403. The server binds to 127.0.0.1 only.
 
+## Bug review (second pass)
+
+After the first build I did a focused review and wrote a probe script that runs the real Runner, agent loop and tools against a temp copy of the samples. To exercise the Claude loop without spending credits, the SDK was pointed at a **local fake Messages API** (`ANTHROPIC_BASE_URL`) that replays scripted responses: a refusal, a model that never closes, a guardrail error, two tools in one turn. Before the fixes, 8 of 16 checks failed. After them, 16/16 pass, and the 16 guardrail checks still pass.
+
+| # | Bug | Effect | Fix |
+|---|---|---|---|
+| 1 | Claude can call `record_triage` and another tool in the same turn. They ran in the order given. | An archive or task requested next to the closing call was refused as "already closed" and **silently lost**. | `record_triage` always runs last within a turn (`lib/agent.js`). |
+| 2 | Writing the brief could throw (folder not writable, disk full). | **Unhandled promise rejection, which crashes the server** on Node 26. | Brief errors are logged in the activity feed, and per-message errors are caught too (`lib/runner.js`). |
+| 3 | **Stop** only stopped polling. | Messages already in the queue kept being triaged after you pressed Stop. | Workers take new messages only while started (or during `cli.js --once`). A retry while stopped says it runs on Start. |
+| 4 | A numeric message id (`"id": 123`) was kept as a number. | Every tool call failed: `"123" !== 123`. | Ids are always strings (`lib/watcher.js`). |
+| 5 | The draft guardrail for credentials was too broad. | "The **password reset email is** stuck…" was blocked, which made support replies about password resets fail. | Only "password: X", "password is X" or "password = X" is blocked (`lib/tools.js`). |
+| 6 | Recurring calendar events (lunch, stand-up) only covered 15 working days. | Slots 4+ weeks out were offered over lunch and stand-up. | Recurring events cover a year (`lib/calendar.js`). |
+| 7 | The web app and the CLI could run on the same folder at once. | Both triaged the same queue: duplicate tasks and drafts, and conflicting `state.json` writes. | A `state/agent.lock` (with pid) refuses a second agent with a clear message. A lock left by a killed process is taken over. |
+| 8 | The CLI's live log printed events by array index. | The event list is a capped ring, so after 500 events `npm run agent` went silent. | Print by event sequence number (`cli.js`). |
+| 9 | The calendar and status board were loaded once, at app start. | Left running overnight, "today" stayed yesterday. | Both reload on every Start, Reset and `--once` run. |
+| 10 | The prompt-cache warm-up happened only once per process. | After an idle gap (the cache expires), 4 parallel requests all wrote the cache again. | Warm-up resets after each brief and on Start. |
+| 11 | A malformed URL (`/%E0%A4%A`) hit `decodeURIComponent`. | 500 "Unexpected server error". | 400 "Bad URL". |
+| 12 | `CONCURRENCY=0` or a negative value. | 0 fell back to 4, but a negative value meant nothing was ever triaged. | Clamped to 1-8. |
+| 13 | UI: the open message's trace was rebuilt on every poll. | You couldn't select or copy text in the trace while the agent was working. | Re-render only when it changed. The activity feed is also cleared when the server restarts. |
+
+**Retest:**
+- **Probe:** 16/16 bug checks and 16/16 guardrail checks pass.
+- **Demo mode over HTTP:** reset; scanning while stopped queues 18 without triaging. Start triages them; Stop, then 2 new messages, keeps them queued until Start, and then 20/20 are triaged and the brief refreshed.
+- **Lock:** a second server and the CLI are both refused while the app runs. After the server is killed, the CLI takes over the stale lock and removes it on exit.
+- **Bad URL:** returns 400.
+- **UI with the real (out-of-credit) key:** Start shows the halt banner after one failed request; 17 messages stay queued. The modal stays stable across polls.
+
 ## Files
 
 ```

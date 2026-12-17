@@ -96,7 +96,9 @@ export async function triageWithClaude(ctx, { apiKey, effort = "low" }) {
     messages.push({ role: "assistant", content: res.content }); // unchanged, thinking blocks included
 
     for (const b of res.content) if (b.type === "text" && b.text.trim()) store.trace(m.id, { kind: "thought", text: b.text.trim().slice(0, 600) });
-    const uses = res.content.filter((b) => b.type === "tool_use");
+    // record_triage closes the message, so it runs after the other calls of the same turn (otherwise an
+    // archive or task requested alongside it would be refused and silently lost).
+    const uses = res.content.filter((b) => b.type === "tool_use").sort((a, b) => (a.name === "record_triage") - (b.name === "record_triage"));
     if (!uses.length) {
       if (nudged) return { ok: false, reason: "The agent stopped without closing the message.", usage };
       nudged = true; // tool_choice "auto" doesn't guarantee a call: remind once
@@ -105,7 +107,7 @@ export async function triageWithClaude(ctx, { apiKey, effort = "low" }) {
     }
 
     const results = [];
-    for (const u of uses) {
+    for (const u of uses) { // results are returned for every tool_use id, in any order
       const out = executeTool(ctx, u.name, u.input);
       store.trace(m.id, { kind: "tool", tool: u.name, input: u.input, ...(out.error ? { error: out.error } : { result: out.result }) });
       store.event("tool", `${m.id} → ${u.name}${out.error ? " ✗" : ""}`, { message_id: m.id, tool: u.name, error: out.error || null, brief: briefOf(u.name, u.input, out) });

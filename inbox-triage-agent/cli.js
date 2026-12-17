@@ -14,9 +14,11 @@ if (args.some((a) => !["--once", "--help", "-h"].includes(a)) || args.includes("
   console.log("Usage: node cli.js [--once]\n  --once   process the inbox once, write the brief, and exit");
   process.exit(args.includes("--help") || args.includes("-h") ? 0 : 1);
 }
-const runner = new Runner(ROOT, { concurrency: Number(process.env.CONCURRENCY) || 4 });
-let shown = 0;
-const print = () => { for (const e of runner.store.events.slice(shown)) console.log(`${e.at.slice(11, 19)}  ${e.kind.padEnd(6)} ${e.text}${e.brief ? `  - ${e.brief}` : ""}`); shown = runner.store.events.length; };
+let runner;
+try { runner = new Runner(ROOT, { concurrency: Math.min(8, Math.max(1, Number(process.env.CONCURRENCY) || 4)) }); }
+catch (err) { console.error(err.message); process.exit(1); }
+let shown = 0; // last printed event seq (the event list is a capped ring, so never use its index)
+const print = () => { for (const e of runner.store.events.filter((x) => x.seq > shown)) console.log(`${e.at.slice(11, 19)}  ${e.kind.padEnd(6)} ${e.text}${e.brief ? `  - ${e.brief}` : ""}`); shown = runner.store.eventSeq; };
 const ticker = setInterval(print, 300);
 console.log(`Morning Brief Bot (${runner.mode() === "ai" ? "AI" : "DEMO"} mode) - inbox: ${runner.paths.inbox}`);
 

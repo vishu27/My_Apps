@@ -297,7 +297,7 @@ async function act(fn, okMsg) { try { const r = await fn(); if (r && r.counts) a
 function apply(s) {
   const events = s.events || [];
   S = { ...s, events: [...(S?.events || []), ...events].filter((e, i, a) => a.findIndex((x) => x.seq === e.seq) === i).slice(-300) };
-  if (s.event_seq < seq) S.events = events; // server restarted / reset
+  if (s.event_seq < seq) { S.events = events; $("#feed").innerHTML = ""; } // server restarted: drop the old feed
   seq = s.event_seq;
   renderHero(); renderQueue(); renderFeed(events, s.event_seq); renderTabs();
   if (openId) refreshModal();
@@ -447,12 +447,12 @@ function markdown(src) {
 async function openMessage(id) { openId = id; $("#modal").classList.add("show"); await refreshModal(); }
 async function refreshModal() {
   let m;
-  try { m = await api(`/messages/${encodeURIComponent(openId)}`); } catch (e) { $("#sheet").innerHTML = `<div class="sheet-b">${esc(e.message)}</div>`; return; }
-  const sheet = $("#sheet"); const scroll = sheet.querySelector(".trace")?.scrollTop;
+  try { m = await api(`/messages/${encodeURIComponent(openId)}`); } catch (e) { setHtml($("#sheet"), `<div class="sheet-b">${esc(e.message)}</div>`); return; }
+  const sheet = $("#sheet");
   const steps = m.trace.map((t, i) => t.kind === "thought"
     ? `<div class="step thought"><div class="step-h">💭 Agent note</div><pre>${esc(t.text)}</pre></div>`
     : `<div class="step ${t.error ? "err" : ""}"><div class="step-h"><span class="n">#${i + 1}</span> ${TOOL_IC[t.tool] || "🔧"} ${esc(t.tool)}${t.error ? " · rejected by guardrail" : ""}</div><pre>${esc(JSON.stringify(t.input, null, 2))}</pre>${t.error ? `<pre class="er">✗ ${esc(t.error)}</pre>` : `<pre class="res">→ ${esc(JSON.stringify(t.result, null, 2))}</pre>`}</div>`).join("");
-  sheet.innerHTML = `<div class="sheet-h"><div style="font-size:26px">${ICON[m.channel] || ""}</div><div style="min-width:0"><h3>${esc(m.subject)}</h3>
+  setHtml(sheet, `<div class="sheet-h"><div style="font-size:26px">${ICON[m.channel] || ""}</div><div style="min-width:0"><h3>${esc(m.subject)}</h3>
       <div class="meta">${esc(m.from)} · ${esc(m.id)} · ${new Date(m.received).toLocaleString()} · file <span class="mono">${esc(m.file)}</span>${m.meta ? ` · ${esc(m.meta)}` : ""}</div>
       <div class="row" style="margin-top:8px"><span class="pill ${m.status}">${m.status.replace("_", " ")}</span>${m.urgency ? `<span class="pill ${m.urgency}">${m.urgency}</span>` : ""}${m.category ? `<span class="pill cat">${CAT[m.category]}</span>` : ""}
       ${m.mode ? `<span class="pill">${m.mode === "ai" ? "🧠 Claude" : "🧪 demo rules"}</span>` : ""}${m.ms ? `<span class="pill">${(m.ms / 1000).toFixed(1)}s</span>` : ""}${m.usage?.turns ? `<span class="pill">${m.usage.turns} model turns · ${((m.usage.input_tokens + (m.usage.cache_creation_input_tokens || 0) + m.usage.cache_read_input_tokens + m.usage.output_tokens) / 1000).toFixed(1)}k tokens</span>` : ""}
@@ -462,10 +462,9 @@ async function refreshModal() {
       ${m.summary ? `<div><div class="sec-t">Brief line</div>${esc(m.summary)}</div>` : ""}
       <div><div class="sec-t">Message</div><div class="body">${esc(m.body)}</div></div>
       <div><div class="sec-t">Agent trace (${m.trace.length} steps)</div><div class="trace">${steps || '<div class="empty">Not processed yet.</div>'}</div></div>
-    </div>`;
-  if (scroll) sheet.querySelector(".trace").scrollTop = scroll;
+    </div>`); // unchanged markup is not re-rendered, so selecting text or scrolling the trace survives polling
 }
-function closeModal() { openId = null; $("#modal").classList.remove("show"); }
+function closeModal() { openId = null; $("#modal").classList.remove("show"); $("#sheet")._html = null; }
 
 // ---------------------------------------------------------------- completion
 function onBrief(b) {
@@ -482,7 +481,7 @@ document.addEventListener("click", async (e) => {
   const go = t.closest("[data-goto]"); if (go) { e.preventDefault(); showTab(go.dataset.goto); $("#tabs").scrollIntoView({ behavior: "smooth" }); return; }
   const idEl = t.closest("[data-id]"); if (idEl && !t.closest(".sheet")) { openMessage(idEl.dataset.id); return; }
   if (t.id === "closeX" || t.id === "modal") return closeModal();
-  if (t.id === "retryBtn") return act(() => api(`/messages/${encodeURIComponent(openId)}/retry`, {}), "Re-queued");
+  if (t.id === "retryBtn") return act(() => api(`/messages/${encodeURIComponent(openId)}/retry`, {}), S.watching ? "Re-queued" : "Re-queued: press Start agent to run it");
   if (t.id === "rebrief") { await act(() => api("/brief", {}), "Brief written"); return renderBrief(); }
   const tb = t.closest(".tab"); if (tb) return showTab(tb.dataset.tab);
   const da = t.closest("[data-dact]");

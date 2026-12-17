@@ -1,6 +1,7 @@
 ﻿// The background agent: poll the inbox, triage queued messages (a few at a time), and when the queue
 // hits zero write the brief and notify. Shared by the web app (server.js) and the headless CLI (cli.js).
 
+import fs from "node:fs";
 import path from "node:path";
 import { Store } from "./store.js";
 import { Watcher } from "./watcher.js";
@@ -11,10 +12,13 @@ import { triageDemo } from "./demo.js";
 import { renderBrief, writeBrief, headline, desktopToast, postWebhook } from "./brief.js";
 import { readJson, atomicWriteJson } from "./util.js";
 
+function alive(pid) { try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; } }
+
 export class Runner {
   constructor(root, { concurrency = 4, pollMs = 3000 } = {}) {
     this.root = root;
     this.paths = { inbox: path.join(root, "inbox"), state: path.join(root, "state"), output: path.join(root, "output"), samples: path.join(root, "samples") };
+    this.lock(); // before touching state: two agents on one folder would triage everything twice
     this.store = new Store(this.paths.state);
     this.watcher = new Watcher(this.paths.inbox, this.store);
     this.concurrency = concurrency; this.pollMs = pollMs;
@@ -23,6 +27,17 @@ export class Runner {
     this.settingsFile = path.join(this.paths.state, "settings.json");
     this.settings = { toast: true, webhook_url: "", effort: "low", ...readJson(this.settingsFile, {}) };
     this.reloadContext();
+  }
+  // One agent per folder (web app or CLI). A lock left by a dead process is taken over.
+  lock() {
+    fs.mkdirSync(this.paths.state, { recursive: true });
+    const file = path.join(this.paths.state, "agent.lock");
+    const held = readJson(file, null);
+    if (held?.pid && held.pid !== process.pid && alive(held.pid)) {
+      throw new Error(`Another Morning Brief Bot (pid ${held.pid}) is already using ${this.root}. Stop it first.`);
+    }
+    fs.writeFileSync(file, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+    process.once("exit", () => { try { if (readJson(file, null)?.pid === process.pid) fs.rmSync(file); } catch {} });
   }
   reloadContext() {
     const now = new Date();
@@ -35,7 +50,8 @@ export class Runner {
 
   start() {
     if (this.watching) return;
-    this.watching = true; this.halted = null;
+    this.watching = true; this.halted = null; this.cacheWarm = false;
+    this.reloadContext(); // calendar and status board are relative to today: refresh them on every start
     this.store.event("system", `Watching ${path.relative(this.root, this.paths.inbox)}/ every ${this.pollMs / 1000}s (${this.mode() === "ai" ? `Claude ${MODEL}` : "demo rules"}).`);
     this.tick();
   }
@@ -53,7 +69,8 @@ export class Runner {
   }
 
   pump() {
-    if (this.halted) return;
+    // Only while started (or during a headless --once run): Stop means "take no new messages".
+    if (this.halted || !(this.watching || this.onceMode)) return;
     // Oldest first: the first report of an incident creates the task, later reports get linked to it.
     const queued = this.store.list().filter((m) => m.status === "queued" && !this.active.has(m.id)).sort((a, b) => String(a.received).localeCompare(String(b.received)));
     for (const m of queued) {
@@ -61,7 +78,9 @@ export class Runner {
       const limit = this.mode() === "ai" && !this.cacheWarm ? 1 : this.concurrency;
       if (this.active.size >= limit) break;
       this.active.add(m.id);
-      this.process(m.id).finally(() => { this.active.delete(m.id); this.pump(); this.maybeFinish(); });
+      this.process(m.id)
+        .catch((err) => { this.store.event("error", `${m.id}: ${err.message}`, { message_id: m.id }); }) // e.g. state file not writable
+        .finally(() => { this.active.delete(m.id); this.pump(); this.maybeFinish(); });
     }
   }
 
@@ -99,12 +118,15 @@ export class Runner {
   async maybeFinish() {
     if (!this.idle() || !this.store.briefDue() || this.finishing) return;
     this.finishing = true;
-    try { await this.finish(); } finally { this.finishing = false; }
+    try { await this.finish(); }
+    catch (err) { this.store.event("error", `Couldn't write the brief: ${err.message}`); } // never an unhandled rejection
+    finally { this.finishing = false; }
   }
 
   /** Queue is empty: write DAILY_BRIEF.md and notify (toast + webhook). */
   async finish() {
     const now = new Date();
+    this.cacheWarm = false; // the prompt cache expires after a few idle minutes: warm it again next run
     const md = renderBrief(this.store, now);
     const files = writeBrief(this.paths.output, md, now);
     const head = headline(this.store);
@@ -120,11 +142,13 @@ export class Runner {
 
   /** Headless run: scan, triage everything queued, write the brief, resolve. */
   async runOnce() {
+    this.onceMode = true; this.reloadContext();
     this.watcher.scan();
     this.pump();
     const before = this.store.s.briefs.length;
     while ((!this.idle() && !this.halted) || this.active.size || this.finishing) await new Promise((r) => setTimeout(r, 250));
-    if (this.halted) return { halted: this.halted };
+    if (this.halted) { this.onceMode = false; return { halted: this.halted }; }
+    this.onceMode = false;
     if (this.store.briefDue()) return this.finish();
     return this.store.s.briefs.length > before ? this.lastFinish : null; // the completion hook may already have written it
   }
@@ -134,7 +158,7 @@ export class Runner {
     if (!m || !["failed", "needs_review"].includes(m.status)) return false;
     this.halted = null;
     this.store.update(id, { status: "queued", error: null });
-    this.store.event("system", `${id} re-queued by you (tools skip work already done).`, { message_id: id });
+    this.store.event("system", `${id} re-queued by you (tools skip work already done)${this.watching ? "" : "; it runs when you press Start"}.`, { message_id: id });
     this.pump();
     return true;
   }

@@ -178,7 +178,8 @@ export function executeTool(ctx, name, input) {
       if (NO_REPLY.test(m.from)) return { error: `${m.from} is an automated / no-reply address: don't draft a reply. Create a task or archive instead.` };
       const existing = draftOf();
       if (existing) return { error: `A draft for this message already exists (${existing.id}). Only one draft per message.` };
-      if (/\bpass(word|code)\b[^.\n]{0,40}(is|:)\s*\S+/i.test(body)) return { error: "Drafts must never contain passwords or credentials." };
+      // A credential is "password: X" / "password is X" right after the word; "the password reset email is stuck" is fine.
+      if (/\b(pass(word|code)|pwd)\s*(is|:|=)\s*\S+/i.test(body)) return { error: "Drafts must never contain passwords or credentials." };
       const slots = Array.isArray(input.proposed_slots) ? input.proposed_slots : [];
       if (slots.length > 5) return { error: "Propose at most 5 slots." };
       for (const s of slots) {

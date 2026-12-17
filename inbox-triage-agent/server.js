@@ -16,7 +16,9 @@ import { UserError, fillDates } from "./lib/util.js";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8792;
 const BASE = `http://localhost:${PORT}`;
-const runner = new Runner(ROOT, { concurrency: Number(process.env.CONCURRENCY) || 4, pollMs: 3000 });
+let runner;
+try { runner = new Runner(ROOT, { concurrency: Math.min(8, Math.max(1, Number(process.env.CONCURRENCY) || 4)), pollMs: 3000 }); }
+catch (err) { console.error(err.message); process.exit(1); }
 const store = runner.store;
 
 // ---------------------------------------------------------------- sample inbox
@@ -209,7 +211,9 @@ const server = http.createServer(async (req, res) => {
     if (!LOCAL_HOST.test(req.headers.host || "")) throw new UserError(403, `Open the app at ${BASE}`);
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (req.method !== "GET") throw new UserError(405, "Method not allowed.");
-    const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
+    let rel;
+    try { rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, ""); }
+    catch { throw new UserError(400, "Bad URL."); }
     const file = path.resolve(ROOT, "public", rel);
     if (!file.startsWith(path.join(ROOT, "public") + path.sep) || !fs.existsSync(file)) throw new UserError(404, "Not found.");
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-store" });

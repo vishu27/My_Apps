@@ -18,7 +18,8 @@ export function normalize(raw, file, mtime) {
   const subject = clip(raw.subject ?? (raw.ticket_id ? `Ticket ${raw.ticket_id}` : body.split("\n")[0]), 300).trim();
   const received = !Number.isNaN(Date.parse(raw.received)) ? new Date(raw.received).toISOString() : new Date(mtime).toISOString();
   const hash = sha1(JSON.stringify([channel, from, subject, body]));
-  const id = /^[A-Za-z0-9._-]{1,64}$/.test(raw.id || "") ? raw.id : `m-${hash.slice(0, 10)}`;
+  const rawId = raw.id == null ? "" : String(raw.id); // JSON ids may be numbers: tools compare strings
+  const id = /^[A-Za-z0-9._-]{1,64}$/.test(rawId) ? rawId : `m-${hash.slice(0, 10)}`;
   const meta = [raw.ticket_id && `ticket ${raw.ticket_id}`, raw.priority && `priority ${raw.priority}`, raw.slack_channel && `Slack ${raw.slack_channel}`].filter(Boolean).join(", ");
   return { msg: { id, channel, from, to: clip(raw.to, 200), subject, body, received, meta, hash, file } };
 }

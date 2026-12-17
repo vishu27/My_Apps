@@ -10,7 +10,8 @@ export function loadCalendar(file, now = new Date()) {
   const raw = readJson(file, { events: [] });
   const events = [];
   for (const e of raw.events || []) {
-    const days = e.every_weekday ? Array.from({ length: 15 }, (_, i) => i) : [e.business_day ?? 0];
+    // Recurring events cover a year of working days, so slots far ahead still respect lunch and stand-up.
+    const days = e.every_weekday ? Array.from({ length: 260 }, (_, i) => i) : [e.business_day ?? 0];
     for (const bd of days) {
       const day = addBusinessDays(now, bd);
       const at = (t) => { const [h, m] = t.split(":").map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; };
