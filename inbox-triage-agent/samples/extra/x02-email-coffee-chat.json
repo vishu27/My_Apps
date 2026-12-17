@@ -1,0 +1,8 @@
+{
+  "id": "EML-2220",
+  "channel": "email",
+  "from": "Nadia Ivanova <nadia.ivanova@lumen.example>",
+  "subject": "Coffee chat next week?",
+  "received_offset_minutes": -1,
+  "body": "Hi Alex! I just joined the data team and would love a 30 minute intro chat sometime next week, if you have time. Any day works for me.\n\nNadia"
+}

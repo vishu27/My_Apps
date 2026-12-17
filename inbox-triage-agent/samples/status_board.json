@@ -1,0 +1,94 @@
+{
+  "note": "Team status board. {{date:+n}} = n working days from today.",
+  "entries": [
+    {
+      "topic": "Guest checkout",
+      "keywords": [
+        "guest",
+        "checkout",
+        "anonymous purchase"
+      ],
+      "status": "In QA on staging",
+      "details": "Two open bugs in address validation (ENG-2231, ENG-2234). Release planned for {{date:+2}} if QA signs off; otherwise early January after the code freeze.",
+      "owner": "Lukas Schmidt",
+      "updated": "{{date:-1}}"
+    },
+    {
+      "topic": "Invoice rounding fix",
+      "keywords": [
+        "invoice",
+        "rounding",
+        "cent",
+        "billing"
+      ],
+      "status": "Shipped",
+      "details": "Released in v2.14.1 on {{date:-2}}. Finance is issuing credit notes for the affected December invoices.",
+      "owner": "Tomás García",
+      "updated": "{{date:-2}}"
+    },
+    {
+      "topic": "SSO migration to Okta",
+      "keywords": [
+        "sso",
+        "okta",
+        "saml",
+        "single sign-on"
+      ],
+      "status": "Blocked",
+      "details": "Waiting for the vendor's new SAML signing certificate; next check-in {{date:+1}}. Target: end of January.",
+      "owner": "Priya Shah",
+      "updated": "{{date:-3}}"
+    },
+    {
+      "topic": "Export API",
+      "keywords": [
+        "export",
+        "api",
+        "csv"
+      ],
+      "status": "In development",
+      "details": "Beta planned for February. The current CSV export is limited to 10,000 rows per file; the new API removes the limit.",
+      "owner": "Mei Chen",
+      "updated": "{{date:-5}}"
+    },
+    {
+      "topic": "Dark mode",
+      "keywords": [
+        "dark",
+        "mode",
+        "theme"
+      ],
+      "status": "Backlog",
+      "details": "Not planned this quarter; candidate for Q2.",
+      "owner": "Design team",
+      "updated": "{{date:-10}}"
+    },
+    {
+      "topic": "Release v2.15.0",
+      "keywords": [
+        "release",
+        "v2.15",
+        "deploy",
+        "code freeze"
+      ],
+      "status": "Release candidate on staging",
+      "details": "Code freeze from {{date:+2}} to 2 January. Production release planned for the first week of January.",
+      "owner": "Diego Fernández",
+      "updated": "{{date:0}}"
+    },
+    {
+      "topic": "On-call this week",
+      "keywords": [
+        "on-call",
+        "oncall",
+        "on call",
+        "pager",
+        "incident"
+      ],
+      "status": "Primary: Diego Fernández, secondary: Priya Shah",
+      "details": "Escalate production incidents in #incidents and page the primary via the on-call tool.",
+      "owner": "Engineering",
+      "updated": "{{date:0}}"
+    }
+  ]
+}

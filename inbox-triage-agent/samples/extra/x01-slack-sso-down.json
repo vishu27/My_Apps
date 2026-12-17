@@ -1,0 +1,9 @@
+{
+  "id": "SLK-0940",
+  "channel": "slack",
+  "slack_channel": "#support",
+  "from": "Omar Haddad <omar.haddad@lumen.example>",
+  "subject": "@alex SSO login broken",
+  "received_offset_minutes": -1,
+  "body": "@alex customers on SSO (Okta) can't log in since 5 minutes ago - they get 'invalid SAML response'. At least 3 tickets so far, all enterprise accounts. Password login works."
+}

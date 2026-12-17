@@ -1,0 +1,22 @@
+{
+  "messages": [
+    {
+      "id": "NWS-0099",
+      "channel": "email",
+      "from": "Product Hunt Daily <hello@producthunt-digest.example>",
+      "subject": "Today's top 5 launches",
+      "received_offset_minutes": -2,
+      "body": "The five most upvoted products today, curated for you. Unsubscribe anytime."
+    },
+    {
+      "id": "TCK-4840",
+      "channel": "ticket",
+      "ticket_id": "TCK-4840",
+      "priority": "P2",
+      "from": "Arjun Kaur <arjun.kaur@lakeside-clinics.example>",
+      "subject": "CSV export cuts off after 10,000 rows",
+      "received_offset_minutes": -2,
+      "body": "Our monthly CSV export stops at exactly 10,000 rows; we have about 14,500 appointments this month. Is there a limit we can raise? We need the full file for an audit on {{date:+2}}."
+    }
+  ]
+}

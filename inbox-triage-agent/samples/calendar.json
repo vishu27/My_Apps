@@ -1,0 +1,83 @@
+{
+  "note": "Alex's busy events. business_day: 0 = today, 1 = next working day...; every_weekday repeats Mon-Fri.",
+  "events": [
+    {
+      "title": "Lunch",
+      "start": "12:00",
+      "end": "13:00",
+      "every_weekday": true
+    },
+    {
+      "title": "Daily stand-up",
+      "start": "09:30",
+      "end": "09:45",
+      "every_weekday": true
+    },
+    {
+      "title": "Incident review",
+      "business_day": 0,
+      "start": "14:00",
+      "end": "15:00"
+    },
+    {
+      "title": "1:1 with Mei",
+      "business_day": 1,
+      "start": "10:00",
+      "end": "10:30"
+    },
+    {
+      "title": "Hiring panel",
+      "business_day": 1,
+      "start": "13:00",
+      "end": "15:30"
+    },
+    {
+      "title": "Architecture review",
+      "business_day": 2,
+      "start": "09:45",
+      "end": "11:30"
+    },
+    {
+      "title": "Customer call: Lakeside Clinics",
+      "business_day": 2,
+      "start": "15:00",
+      "end": "16:00"
+    },
+    {
+      "title": "Planning offsite (half day)",
+      "business_day": 3,
+      "start": "13:00",
+      "end": "17:30"
+    },
+    {
+      "title": "Security sync",
+      "business_day": 4,
+      "start": "11:00",
+      "end": "11:45"
+    },
+    {
+      "title": "Board prep",
+      "business_day": 4,
+      "start": "14:00",
+      "end": "16:00"
+    },
+    {
+      "title": "Q1 OKR workshop",
+      "business_day": 5,
+      "start": "09:45",
+      "end": "12:00"
+    },
+    {
+      "title": "Vendor demo",
+      "business_day": 6,
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "title": "Focus time",
+      "business_day": 6,
+      "start": "14:00",
+      "end": "17:00"
+    }
+  ]
+}
