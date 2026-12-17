@@ -1,0 +1,9 @@
+{
+  "id": "SLK-0927",
+  "channel": "slack",
+  "slack_channel": "#finance-eng",
+  "from": "Tomás García <tomas.garcia@lumen.example>",
+  "subject": "@alex invoice rounding fix",
+  "received_offset_minutes": -52,
+  "body": "@alex did the invoice rounding fix go out yet? Finance is asking because three customers were charged a cent too much on December invoices."
+}

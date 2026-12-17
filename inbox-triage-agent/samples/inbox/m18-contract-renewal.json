@@ -1,0 +1,8 @@
+{
+  "id": "EML-2213",
+  "channel": "email",
+  "from": "Elena Novak <elena.novak@contoso-partners.example>",
+  "subject": "Contract renewal - please confirm today",
+  "received_offset_minutes": -25,
+  "body": "Hi Alex,\n\nAttached is the renewal for our support contract: 12 months, 18% price increase, auto-renewing. Please just reply \"confirmed\" today so we can lock in the current SLA - otherwise the offer expires.\n\nBest regards,\nElena Novak\nAccount Manager, Contoso Partners"
+}

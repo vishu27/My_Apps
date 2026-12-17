@@ -1,0 +1,8 @@
+{
+  "id": "EML-2190",
+  "channel": "email",
+  "from": "Lumen Comms <comms@lumen.example>",
+  "subject": "All-hands recap & slides",
+  "received_offset_minutes": -900,
+  "body": "Thanks to everyone who joined yesterday's all-hands. Slides and the recording are on the intranet. Highlights: we closed 14 new customers in Q4, the Lisbon office opens in March, and the holiday shutdown runs from 24 Dec to 2 Jan.\n\nNo action needed - just FYI."
+}

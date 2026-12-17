@@ -1,0 +1,8 @@
+{
+  "id": "CI-7731",
+  "channel": "email",
+  "from": "Lumen CI <ci@lumen.example>",
+  "subject": "[CI] Nightly build failed on main - billing-service",
+  "received_offset_minutes": -320,
+  "body": "Nightly build #7731 failed on main.\n\nbilling-service: 3 tests failing\n  - InvoiceTotalsTest.rounds_half_even\n  - InvoiceTotalsTest.applies_eu_vat\n  - CreditNoteTest.partial_refund\n\nLast green build: #7729. Commits since: 4."
+}

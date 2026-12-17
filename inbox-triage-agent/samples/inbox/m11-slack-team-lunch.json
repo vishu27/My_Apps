@@ -1,0 +1,9 @@
+{
+  "id": "SLK-0925",
+  "channel": "slack",
+  "slack_channel": "#eng-team",
+  "from": "Hannah Walsh <hannah.walsh@lumen.example>",
+  "subject": "Team lunch Friday",
+  "received_offset_minutes": -70,
+  "body": "🍕 Team lunch on Friday at 12:30! Reply in the thread with your pizza order by 11:00 tomorrow so I can place the order. Veggie and vegan options available."
+}

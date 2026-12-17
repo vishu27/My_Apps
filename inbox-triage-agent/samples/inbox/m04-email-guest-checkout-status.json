@@ -1,0 +1,9 @@
+{
+  "id": "EML-2209",
+  "channel": "email",
+  "from": "Mei Chen <mei.chen@lumen.example>",
+  "to": "alex.morgan@lumen.example",
+  "subject": "Where are we on guest checkout?",
+  "received_offset_minutes": -95,
+  "body": "Hey Alex,\n\nSales keeps asking me when guest checkout goes live - a couple of deals depend on it. Where are we, and is it still on track for this week?\n\nMei"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "SLK-0929",
+  "channel": "slack",
+  "slack_channel": "#deploys",
+  "from": "Diego Fernández <diego.fernandez@lumen.example>",
+  "subject": "Deployed v2.15.0-rc1 to staging",
+  "received_offset_minutes": -60,
+  "body": "FYI: v2.15.0-rc1 is deployed to staging. Smoke tests are green. No action needed from you - QA starts tomorrow morning."
+}

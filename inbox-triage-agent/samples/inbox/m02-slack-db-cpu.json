@@ -1,0 +1,9 @@
+{
+  "id": "SLK-0931",
+  "channel": "slack",
+  "slack_channel": "#ops-alerts",
+  "from": "Priya Shah <priya.shah@lumen.example>",
+  "subject": "@alex prod-db-1 CPU",
+  "received_offset_minutes": -22,
+  "body": "@alex heads up: prod-db-1 has been at 96% CPU for the last 20 min and the read replicas are lagging ~40s behind. Dashboards are getting slow for customers. Can you take a look, or tell me who's on call this week?"
+}

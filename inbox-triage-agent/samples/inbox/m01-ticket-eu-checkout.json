@@ -1,0 +1,10 @@
+{
+  "id": "TCK-4821",
+  "channel": "ticket",
+  "ticket_id": "TCK-4821",
+  "priority": "P1",
+  "from": "Sofia Rossi <sofia.rossi@modaverde.example>",
+  "subject": "Checkout fails with error 500 for all EU orders",
+  "received_offset_minutes": -38,
+  "body": "Hi team,\n\nSince about 06:40 this morning every order on our shop that includes EU VAT fails at the payment step with \"HTTP 500 - Internal Server Error\". UK and US orders still go through.\n\nFailed order references: MV-88213, MV-88217, MV-88220 (there are dozens more). This is our busiest week before Christmas and we're losing sales every minute.\n\nPlease treat this as urgent.\n\nSofia Rossi\nHead of E-commerce, Moda Verde"
+}

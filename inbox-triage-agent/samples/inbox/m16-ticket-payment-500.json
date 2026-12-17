@@ -1,0 +1,10 @@
+{
+  "id": "TCK-4829",
+  "channel": "ticket",
+  "ticket_id": "TCK-4829",
+  "priority": "P1",
+  "from": "Jonas Becker <jonas.becker@kaffee-haus.example>",
+  "subject": "Payment page shows Internal Server Error",
+  "received_offset_minutes": -12,
+  "body": "Hello, since this morning our customers in Germany and Austria get \"Internal Server Error\" (500) on the payment page and can't complete their orders. Is there an outage? Please advise.\n\nJonas Becker, Kaffee Haus Online"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "TCK-4826",
+  "channel": "ticket",
+  "ticket_id": "TCK-4826",
+  "priority": "P4",
+  "from": "Ingrid Lindqvist <ingrid.l@nordhavn.example>",
+  "subject": "Feature request: dark mode for dashboards",
+  "received_offset_minutes": -260,
+  "body": "Small wish from our ops team: a dark mode for the dashboards. We keep them on wall screens all night and the white background is very bright. Not urgent at all - just putting it on your radar!"
+}

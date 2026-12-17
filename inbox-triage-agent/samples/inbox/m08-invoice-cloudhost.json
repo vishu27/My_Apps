@@ -1,0 +1,8 @@
+{
+  "id": "EML-2201",
+  "channel": "email",
+  "from": "CloudHost Billing <billing@cloudhost.example>",
+  "subject": "Invoice INV-20931 is due on 31 Dec",
+  "received_offset_minutes": -300,
+  "body": "Hello,\n\nYour invoice INV-20931 for 4,812.40 EUR (December compute and storage) is due on 31 Dec. Please make sure it's approved for payment.\n\nCloudHost Billing"
+}

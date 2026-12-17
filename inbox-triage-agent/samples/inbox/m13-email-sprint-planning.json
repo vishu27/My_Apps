@@ -1,0 +1,9 @@
+{
+  "id": "EML-2212",
+  "channel": "email",
+  "from": "Lukas Schmidt <lukas.schmidt@lumen.example>",
+  "to": "alex.morgan@lumen.example",
+  "subject": "Sprint 52 planning - when are you free?",
+  "received_offset_minutes": -45,
+  "body": "Hi Alex,\n\nCan we do Sprint 52 planning with you on {{date:+3}} or {{date:+4}}? We need about an hour, ideally in the afternoon so Diego can join after his customer call.\n\nCheers,\nLukas"
+}

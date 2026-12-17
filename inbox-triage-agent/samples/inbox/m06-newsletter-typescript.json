@@ -1,0 +1,8 @@
+{
+  "id": "NWS-0312",
+  "channel": "email",
+  "from": "TypeScript Weekly <newsletter@tsweekly.example>",
+  "subject": "This Week in TypeScript #312: decorators, satisfies and faster builds",
+  "received_offset_minutes": -410,
+  "body": "This week: a deep dive into the new decorator metadata, three ways to use `satisfies`, and how one team cut CI build times by 40%.\n\nRead online | Unsubscribe"
+}
