@@ -18,7 +18,7 @@ window.__phases = (function () {
     ['Home screen', async (check) => {
       check(/Good (morning|afternoon|evening), Alex/.test(txt('#greeting')), 'greeting');
       check(txt('#content').includes('All good'), 'health status');
-      check($$('.tiles .tile').length === 8, '8 tiles');
+      check($$('.tiles .tile').length === 6, '6 tiles');
       await click('.banner'); check(h1() === 'What we did this week', 'banner opens activity'); await home();
       await click('#content [data-restart="Tonight at 8 PM"]'); check(txt('#content .note-ok').includes('tonight at 8 pm'), 'restart tonight');
       await click('#content [data-act="restart-cancel"]'); await click('#content [data-act="pick-cancel"]');
@@ -237,6 +237,19 @@ window.__phases = (function () {
       check($('#cpu-fill').style.width === cpu() + '%', 'bar matches value');
       await click('nav [data-go="prot"]'); await wait(2100); await home();
       check(visible('#perf') && $('#cpu-spark').getAttribute('points').split(' ').length === 30, 'still live after switching tabs');
+    }],
+    ['Password expiry and Wi-Fi on Home', async (check) => {
+      check(/^\d+ days \d+ h$/.test(txt('#pwd-days')), 'password countdown in days and hours');
+      check(txt('#pwd-days').startsWith('3 days'), 'expires in 3 days');
+      check(txt('#pwd-age').includes('Change now'), 'change link shown');
+      check($('#pwd-age').getAttribute('aria-label').includes('Password expires in 3 days'), 'screen reader label');
+      check(txt('#wifi-ssid') === 'CORP-SECURE' && txt('#wifi-now').includes('5 GHz') && txt('#wifi-now').includes('VPN on'), 'Wi-Fi name, band and VPN');
+      check($$('#wifi-bars rect').length === 4, 'signal bars');
+      check($$('.tiles [data-go="pwd"], .tiles [data-go="fix-wifi"]').length === 0, 'no duplicate tiles');
+      await wait(5300);
+      check(/^\d+ days \d+ h$/.test(txt('#pwd-days')) && $$('#wifi-bars rect').length === 4, 'still valid after a live update');
+      await click('#pwd-age'); check(h1() === 'Reset your password', 'password card opens reset'); await home();
+      await click('#wifi-now'); check(h1() === 'You are back online', 'Wi-Fi card opens Wi-Fi fix');
     }],
     ['Keyboard and screen reader', async (check) => {
       await click('[data-go="apps"]'); check(document.activeElement && document.activeElement.tagName === 'H1', 'focus moves to new screen heading');

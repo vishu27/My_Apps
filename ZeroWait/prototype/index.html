@@ -80,8 +80,15 @@
   .banner.mini { width: auto; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--brand); color: #fff; }
   .banner.slim b { font-size: 13.5px; }
   .banner.slim span { padding: 6px 10px; font-size: 12.5px; }
-  .home .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .home .tile { padding: 7px 4px; gap: 4px; font-size: 11.5px; border-radius: 14px; line-height: 1.2; text-align: center; }
+  .info-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .info { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 0; text-align: left; width: 100%; color: var(--ink); border-radius: 14px; }
+  .info i { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .info b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info .grow { min-width: 0; flex: 1; }
+  @media (max-width: 420px) { .info i { display: none; } .info { padding: 8px 10px; } }
+  .home .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .home .tile { padding: 7px 2px; gap: 4px; font-size: 11px; border-radius: 14px; line-height: 1.2; text-align: center; }
   .home .tile i { width: 28px; height: 28px; border-radius: 9px; }
   .home .tile i svg { width: 18px; height: 18px; }
   .banner { background: var(--brand); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; width: 100%; }
@@ -384,6 +391,39 @@
     document.getElementById('perf-top').textContent = 'Top: ' + perf.top;
   }
   setInterval(tickPerf, 2000);
+
+  // ---------- password expiry and Wi-Fi network ----------
+  // Simulated in this preview. The agent reads both on the device (see the spec).
+  const PWD_EXPIRES = new Date(Date.now() + (3 * 24 + 6) * 3600 * 1000);
+  const wifi = { ssid: 'CORP-SECURE', band: '5 GHz', signal: 4, vpn: true };
+  function pwdAge() {
+    const ms = PWD_EXPIRES - Date.now(), days = Math.floor(ms / 86400000), hours = Math.floor((ms % 86400000) / 3600000);
+    const when = PWD_EXPIRES.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    return { days, hours, text: days + ' days ' + hours + ' h', when, tone: days <= 7 ? 'warn' : 'ok' };
+  }
+  const bars = (n) => `<svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect x="${i * 4}" y="${10 - i * 3}" width="3" height="${4 + i * 3}" rx="1" fill="${i < n ? '#1D4ED8' : '#D9DCEA'}"/>`).join('')}</svg>`;
+  function infoRow() {
+    const a = pwdAge();
+    return `<div class="info-row">
+      <button class="info card" data-go="pwd" id="pwd-age" aria-label="Password expires in ${a.days} days ${a.hours} hours, on ${a.when}. Change it now">
+        <i style="background:${a.tone === 'warn' ? '#FEF3C7' : '#E7F6EE'}">${I.key(a.tone === 'warn' ? '#B45309' : '#15803D')}</i>
+        <span class="grow"><small>Password expires in</small><b id="pwd-days" style="color:${a.tone === 'warn' ? '#92400E' : 'inherit'}">${a.text}</b><small id="pwd-when">${a.when} · Change now</small></span>
+      </button>
+      <button class="info card" data-go="fix-wifi" id="wifi-now" aria-label="Connected to Wi-Fi ${wifi.ssid}, signal ${wifi.signal} of 4. Fix Wi-Fi">
+        <i style="background:#E6F0FF">${I.wifi('#1D4ED8')}</i>
+        <span class="grow"><small>Connected to Wi-Fi</small><b id="wifi-ssid">${wifi.ssid}</b><small><span id="wifi-bars">${bars(wifi.signal)}</span> ${wifi.band}${wifi.vpn ? ' · VPN on' : ''}</small></span>
+      </button>
+    </div>`;
+  }
+  function tickInfo() {
+    if (!document.getElementById('pwd-age') || document.hidden) return;
+    const a = pwdAge();
+    document.getElementById('pwd-days').textContent = a.text;
+    if (Math.random() < 0.3) wifi.signal = Math.max(2, Math.min(4, wifi.signal + (Math.random() < 0.5 ? -1 : 1)));
+    document.getElementById('wifi-bars').innerHTML = bars(wifi.signal);
+    document.getElementById('wifi-now').setAttribute('aria-label', `Connected to Wi-Fi ${wifi.ssid}, signal ${wifi.signal} of 4. Fix Wi-Fi`);
+  }
+  setInterval(tickInfo, 5000);
   const announce = (msg) => { document.getElementById('live').textContent = msg; };
   const set = (patch, opts) => { Object.assign(state, patch); render(opts); };
 
@@ -501,12 +541,11 @@
         ${perfBlock()}
         <div class="restart-row">${restartBlock()}</div>
       </section>
+      ${infoRow()}
       <div class="tiles" role="group" aria-label="What do you need?">
-        ${tile('pwd', '#EEF0FF', I.key('#4F46E5'), 'Reset password')}
         ${tile('unlock', '#FFF1E6', I.lock('#C2410C'), 'Unlock account')}
-        ${tile('fix-wifi', '#E6F0FF', I.wifi('#1D4ED8'), 'Fix Wi-Fi')}
         ${tile('fix-printer', '#E6F6FB', I.printer('#0E7490'), 'Fix printer')}
-        ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free up space')}
+        ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free space')}
         ${tile('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app')}
         ${tile('new-request', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
         ${tile('all', '#F1F2F7', I.chevron('#4B5068'), 'More help')}
