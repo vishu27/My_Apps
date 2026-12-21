@@ -23,7 +23,7 @@ const HARNESS = fs.readFileSync(require('path').join(__dirname, 'harness.js'), '
   await p.type('#app-search', 'zoom');
   (await p.locator('#app-list .row').count()) === 1 ? kb.pass++ : kb.fail.push('typing into search filters');
   results.push(kb);
-  for (const [w, h] of [[1280, 900], [390, 844], [360, 640]]) {
+  for (const [w, h] of [[1280, 900], [1280, 720], [390, 844], [360, 640]]) {
     await p.setViewportSize({ width: w, height: h }); await load();
     const r = await p.evaluate((n) => window.__run(n), names.indexOf('Layout')); r.name = `Layout ${w}x${h}`; results.push(r);
   }

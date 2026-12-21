@@ -22,7 +22,7 @@
   a:hover { color: #312E81; }
   .stage { min-height: 100vh; display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start; padding: 32px 16px; }
   .window { width: 440px; max-width: 100%; height: min(800px, calc(100vh - 32px)); min-height: 560px; background: var(--ground); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(30,32,60,.18); }
-  .header { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 8px; }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand b { font-weight: 800; font-size: 17px; display: block; }
   .brand small { font-size: 12px; color: var(--muted); }
@@ -54,6 +54,36 @@
   .meter-fill { height: 100%; border-radius: 999px; transition: width .6s ease, background-color .6s ease; }
   .spark { display: block; width: 100%; height: 26px; margin-top: 4px; }
   @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } .meter-fill { transition: none; } }
+  .home { gap: 8px; padding-bottom: 10px; }
+  .home .help-search { z-index: 5; }
+  .home .suggestions { position: absolute; left: 0; right: 0; top: 100%; }
+  .home .search { min-height: 44px; }
+  .outage.compact { padding: 10px 12px; gap: 0; }
+  .outage.compact .row-o { display: flex; gap: 10px; align-items: center; }
+  .outage.compact small { display: block; font-size: 12px; color: #7C2D12; }
+  .status { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 14px; }
+  #perf { min-width: 0; }
+  #perf > .m-head { flex-wrap: wrap; row-gap: 2px; }
+  .status .top { display: flex; gap: 12px; align-items: center; }
+  .status .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .status .m-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
+  .status .m-head b { font-size: 12.5px; }
+  .status .m-head span { font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .status .meter-track { height: 8px; }
+  .status .spark { height: 14px; margin-top: 3px; }
+  .status .foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #7A7F96; }
+  .restart-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid #EEF0F6; padding-top: 8px; }
+  .restart-row .txt svg { width: 16px; height: 16px; }
+  .restart-row .txt { flex: 1 1 140px; font-size: 12.5px; font-weight: 600; min-width: 0; }
+  .restart-row .btn { min-height: 36px; font-size: 12.5px; border-radius: 10px; padding: 0 10px; }
+  .restart-row .note-ok { flex: 1; padding: 8px 10px; font-size: 12.5px; }
+  .banner.mini { width: auto; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--brand); color: #fff; }
+  .banner.slim b { font-size: 13.5px; }
+  .banner.slim span { padding: 6px 10px; font-size: 12.5px; }
+  .home .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .home .tile { padding: 7px 4px; gap: 4px; font-size: 11.5px; border-radius: 14px; line-height: 1.2; text-align: center; }
+  .home .tile i { width: 28px; height: 28px; border-radius: 9px; }
+  .home .tile i svg { width: 18px; height: 18px; }
   .banner { background: var(--brand); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; width: 100%; }
   .banner b { font-size: 14.5px; display: block; }
   .banner small { font-size: 12.5px; color: #E0E7FF; }
@@ -87,8 +117,8 @@
   .toggle:last-child { border-bottom: 0; }
   .toggle input { width: 22px; height: 22px; accent-color: var(--brand); flex-shrink: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border-top: 1px solid #E8EAF3; padding: 6px 8px 10px; }
-  .nav button { border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6B7086; font-size: 11.5px; font-weight: 700; }
+  .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border-top: 1px solid #E8EAF3; padding: 4px 8px 6px; }
+  .nav button { border: 0; background: transparent; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6B7086; font-size: 11.5px; font-weight: 700; }
   .nav button[aria-current="page"] { color: var(--brand); }
   .timeline-item { display: flex; gap: 12px; }
   .timeline-item .rail { display: flex; flex-direction: column; align-items: center; width: 14px; }
@@ -267,7 +297,7 @@
     'Shared folder': ['S:\\Finance\\Reports', 'S:\\Projects\\2027', 'S:\\HR\\Policies'],
     'Group or team': ['Sales EMEA', 'Project Phoenix', 'All Managers']
   };
-  const OUTAGE = { id: 'INC0099881', title: 'Email is slow for everyone right now', text: 'Messages may take up to 15 minutes to arrive. IT is on it. Next update by 2:30 PM.', words: ['email', 'mail', 'outlook', 'inbox', 'send', 'slow mail'] };
+  const OUTAGE = { id: 'INC0099881', title: 'Email is slow for everyone right now', short: 'Email is slow for everyone', text: 'Messages may take up to 15 minutes to arrive. IT is on it. Next update by 2:30 PM.', words: ['email', 'mail', 'outlook', 'inbox', 'send', 'slow mail'] };
   // Smart search: plain words mapped to the matching fix or request.
   const INTENTS = [
     { go: 'fix-wifi', label: 'Fix Wi-Fi and VPN', hint: 'Reconnects you in about 30 seconds', words: ['wifi', 'wi-fi', 'internet', 'vpn', 'network', 'offline', 'connect', 'connection', 'disconnect'] },
@@ -323,19 +353,18 @@
   function perfBlock() {
     const cpu = perf.cpu[perf.cpu.length - 1], ram = perf.ram[perf.ram.length - 1];
     const ramPct = Math.round((ram / RAM_TOTAL) * 100);
-    const row = (id, label, pct, text, list, max) => `<div>
-        <div class="meter-row"><b>${label}</b>
-          <div class="meter-track" role="meter" id="${id}-meter" aria-label="${label} use" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${text}"><div class="meter-fill" id="${id}-fill" style="width:${pct}%;background:${level(pct)[0]}"></div></div>
-          <span class="meter-val" id="${id}-val">${text}</span></div>
+    const meter = (id, label, pct, text, list, max) => `<div>
+        <div class="m-head"><b>${label}</b><span id="${id}-val">${text}</span></div>
+        <div class="meter-track" role="meter" id="${id}-meter" aria-label="${label} use" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${text}"><div class="meter-fill" id="${id}-fill" style="width:${pct}%;background:${level(pct)[0]}"></div></div>
         <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline id="${id}-spark" fill="none" stroke="${level(pct)[0]}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${sparkPoints(list, max)}"/></svg>
       </div>`;
-    return `<section class="card perf" id="perf" aria-label="Live performance">
-      <div class="perf-head"><span style="font-size:14px;font-weight:800"><span class="live-dot" aria-hidden="true"></span>Live performance</span><span class="pill ${Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok'}" id="perf-status">${level(Math.max(cpu, ramPct))[1]}</span></div>
-      ${row('cpu', 'CPU', cpu, cpu + '%', perf.cpu, 100)}
-      ${row('ram', 'RAM', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL)}
-      <div class="sub" style="font-size:12px" id="perf-top">Using the most right now: ${perf.top}</div>
-      <div class="sub" style="font-size:11px;color:#7A7F96">Simulated in this preview. Updates every 2 seconds.</div>
-    </section>`;
+    return `<div id="perf" role="group" aria-label="Live performance">
+      <div class="m-head" style="margin-bottom:8px"><span style="font-size:12.5px;font-weight:800"><span class="live-dot" aria-hidden="true"></span>Live performance <span style="font-weight:600;color:#7A7F96;font-size:11px">· Simulated in this preview</span></span><span style="display:flex;align-items:center;gap:6px;min-width:0"><span id="perf-top" style="font-size:11px;font-weight:600;color:#7A7F96;overflow:hidden;text-overflow:ellipsis">Top: ${perf.top}</span><span class="pill ${Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok'}" id="perf-status" style="font-size:11px;padding:2px 8px">${level(Math.max(cpu, ramPct))[1]}</span></span></div>
+      <div class="meters">
+        ${meter('cpu', 'CPU', cpu, cpu + '%', perf.cpu, 100)}
+        ${meter('ram', 'RAM', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL)}
+      </div>
+    </div>`;
   }
   function tickPerf() {
     perf.cpu = perf.cpu.slice(1).concat(nextCpu(perf.cpu[perf.cpu.length - 1]));
@@ -352,7 +381,7 @@
       const sp = document.getElementById(id + '-spark'); sp.setAttribute('points', sparkPoints(list, max)); sp.setAttribute('stroke', colour);
     });
     const st = document.getElementById('perf-status'); st.textContent = level(Math.max(cpu, ramPct))[1]; st.className = 'pill ' + (Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok');
-    document.getElementById('perf-top').textContent = 'Using the most right now: ' + perf.top;
+    document.getElementById('perf-top').textContent = 'Top: ' + perf.top;
   }
   setInterval(tickPerf, 2000);
   const announce = (msg) => { document.getElementById('live').textContent = msg; };
@@ -365,12 +394,12 @@
 
   function restartBlock() {
     if (state.restartAt) {
-      return `<div class="note-ok">Done. We will restart ${state.restartAt.toLowerCase()} and reopen your apps. <a href="#" data-act="restart-cancel">Change</a></div>`;
+      return `<div class="note-ok">Restart planned ${state.restartAt.toLowerCase()}. <a href="#" data-act="restart-cancel">Change</a></div>`;
     }
     if (state.picking) {
-      return `<div style="display:flex;flex-direction:column;gap:8px"><div class="sub" style="font-weight:600">Pick a time that suits you</div>${TIME_SLOTS.map((t) => `<button class="btn secondary" data-restart="${t}">${t}</button>`).join('')}<a href="#" data-act="pick-cancel" style="font-size:13px">Cancel</a></div>`;
+      return `${TIME_SLOTS.map((t) => `<button class="btn secondary" data-restart="${t}">${t.replace(' at ', ' ')}</button>`).join('')}<a href="#" data-act="pick-cancel" style="font-size:12.5px">Cancel</a>`;
     }
-    return `<div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" data-restart="${TIME_SLOTS[0]}">${TIME_SLOTS[0]}</button><button class="btn secondary" style="flex:1" data-act="pick">Pick a time</button></div>`;
+    return `<span class="txt">${I.restart('#B45309')} <span style="vertical-align:3px">1 update needs a restart</span></span><button class="btn primary" data-restart="${TIME_SLOTS[0]}">${TIME_SLOTS[0]}</button><button class="btn secondary" data-act="pick">Other time</button>`;
   }
 
   function appRows() {
@@ -389,15 +418,13 @@
 
   function outageBlock() {
     if (state.outageHidden) return '';
-    return `<section class="outage" aria-label="Known problem">
-      <div style="display:flex;gap:10px;align-items:flex-start">
-        <span style="flex-shrink:0;margin-top:1px">${I.alert('#C2410C')}</span>
-        <div style="flex:1;min-width:0"><b>${OUTAGE.title}</b><p>${OUTAGE.text}</p></div>
-        <button class="icon-btn" style="width:36px;height:36px;background:transparent" aria-label="Hide this message" data-act="outage-hide">${I.close('#7C2D12')}</button>
+    return `<section class="outage compact" aria-label="Known problem">
+      <div class="row-o">
+        <span style="flex-shrink:0">${I.alert('#C2410C')}</span>
+        <div style="flex:1;min-width:0"><b style="font-size:13.5px">${OUTAGE.short}</b><small>${state.outageJoined ? 'You are added to ' + OUTAGE.id + '.' : 'IT is on it. Update by 2:30 PM.'}</small></div>
+        ${state.outageJoined ? '' : '<button class="btn" style="background:#fff;color:#7C2D12;border:1.5px solid #FDBA74;min-height:36px;font-size:12.5px;padding:0 10px;border-radius:10px;flex-shrink:0" data-act="outage-join">Affects me too</button>'}
+        <button class="icon-btn" style="width:32px;height:32px;background:transparent;flex-shrink:0" aria-label="Hide this message" data-act="outage-hide">${I.close('#7C2D12')}</button>
       </div>
-      ${state.outageJoined
-        ? `<div style="font-size:12.5px;font-weight:600;color:#7C2D12">Thanks. You are added to ${OUTAGE.id} and we will tell you when it is fixed. No need to raise a ticket.</div>`
-        : '<button class="btn" style="background:#fff;color:#7C2D12;border:1.5px solid #FDBA74;min-height:40px;font-size:13px;align-self:flex-start" data-act="outage-join">This affects me too</button>'}
     </section>`;
   }
 
@@ -460,34 +487,29 @@
         <div id="help-results">${helpResults()}</div>
       </div>
       ${outageBlock()}
-      <div class="card health">
-        <div style="position:relative;width:92px;height:92px;flex-shrink:0">
-          <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="#E4F4EA" stroke-width="9"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="#16A34A" stroke-width="9" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="0" transform="rotate(-90 46 46)"/></svg>
-          <div class="pop" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${I.check('#15803D', 34, 3)}</div>
+      <section class="card health status" aria-label="Device health">
+        <div class="top">
+          <div style="position:relative;width:52px;height:52px;flex-shrink:0">
+            <svg width="52" height="52" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="#E4F4EA" stroke-width="11"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="#16A34A" stroke-width="11" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="0" transform="rotate(-90 46 46)"/></svg>
+            <div class="pop" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${I.check('#15803D', 22, 3)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:17px;font-weight:800">All good</span><button class="banner mini" data-go="activity" aria-label="3 things fixed for you this week, 26 minutes saved. See what we did">3 fixed this week · 26 min saved ›</button></div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span>${state.restartAt ? '<span class="pill ok">Restart planned</span>' : '<span class="pill warn">1 update</span>'}</div>
+          </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
-          <div><div style="font-size:20px;font-weight:800">All good</div><div class="sub">Your laptop is healthy. Checked 2 min ago.</div></div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span>${state.restartAt ? '<span class="pill ok">Restart planned</span>' : '<span class="pill warn">1 update</span>'}</div>
-        </div>
-      </div>
-      ${perfBlock()}
-      <button class="banner" data-go="activity"><div><b>3 things fixed for you this week</b><small>About 26 minutes of waiting saved</small></div><span>See what we did</span></button>
-      <div class="label">What do you need?</div>
-      <div class="tiles">
+        ${perfBlock()}
+        <div class="restart-row">${restartBlock()}</div>
+      </section>
+      <div class="tiles" role="group" aria-label="What do you need?">
         ${tile('pwd', '#EEF0FF', I.key('#4F46E5'), 'Reset password')}
         ${tile('unlock', '#FFF1E6', I.lock('#C2410C'), 'Unlock account')}
+        ${tile('fix-wifi', '#E6F0FF', I.wifi('#1D4ED8'), 'Fix Wi-Fi')}
         ${tile('fix-printer', '#E6F6FB', I.printer('#0E7490'), 'Fix printer')}
         ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free up space')}
         ${tile('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app')}
         ${tile('new-request', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
-      </div>
-      <button class="btn secondary" data-go="all" style="min-height:48px">More ways we can help</button>
-      <div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;gap:10px;align-items:flex-start">
-          <span style="width:32px;height:32px;border-radius:10px;background:#FEF3C7;display:flex;align-items:center;justify-content:center;flex-shrink:0">${I.restart('#B45309')}</span>
-          <div><div style="font-weight:700;font-size:14px">Restart to finish 1 security update</div><div class="sub" style="font-size:12.5px">Takes about 4 minutes. We will never restart during a meeting.</div></div>
-        </div>
-        ${restartBlock()}
+        ${tile('all', '#F1F2F7', I.chevron('#4B5068'), 'More help')}
       </div>`,
 
     fix: () => {
@@ -684,6 +706,7 @@
     content.innerHTML = screens[state.screen]();
     content.dataset.screen = state.screen;
     content.classList.toggle('animate', changedScreen);
+    content.classList.toggle('home', state.screen === 'home');
     const tab = TAB_OF[state.screen] || 'home';
     nav.querySelectorAll('button').forEach((b) => {
       if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
