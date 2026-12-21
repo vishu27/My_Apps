@@ -43,6 +43,17 @@
   @keyframes draw { from { stroke-dashoffset: 239; } to { stroke-dashoffset: 0; } }
   .animate .pop { animation: pop .4s ease-out; }
   @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
+  .perf { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .perf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; display: inline-block; margin-right: 6px; animation: blink 2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .meter-row { display: grid; grid-template-columns: 44px 1fr 92px; gap: 10px; align-items: center; }
+  .meter-row b { font-size: 13px; }
+  .meter-val { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .meter-track { height: 10px; border-radius: 999px; background: #EEF0F6; overflow: hidden; position: relative; }
+  .meter-fill { height: 100%; border-radius: 999px; transition: width .6s ease, background-color .6s ease; }
+  .spark { display: block; width: 100%; height: 26px; margin-top: 4px; }
+  @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } .meter-fill { transition: none; } }
   .banner { background: var(--brand); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; width: 100%; }
   .banner b { font-size: 14.5px; display: block; }
   .banner small { font-size: 12.5px; color: #E0E7FF; }
@@ -98,6 +109,19 @@
   .weekly .stats small { font-size: 12px; color: #E0E7FF; }
   .stars { display: flex; gap: 2px; }
   .stars button { width: 36px; height: 36px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .outage { background: #FFF7ED; border: 1.5px solid #FDBA74; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .outage b { font-size: 14px; color: #7C2D12; }
+  .outage p { margin: 0; font-size: 12.5px; color: #7C2D12; }
+  .help-search { position: relative; }
+  .suggestions { background: #fff; border-radius: 14px; margin-top: 6px; padding: 4px; box-shadow: 0 8px 24px rgba(30,32,60,.12); display: flex; flex-direction: column; }
+  .suggestion { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; text-align: left; padding: 10px 12px; border-radius: 10px; color: var(--ink); font-size: 13.5px; min-height: 44px; }
+  .suggestion:hover, .suggestion:focus-visible { background: var(--brand-soft); }
+  .suggestion small { display: block; color: var(--muted); font-size: 12px; }
+  .list-btn { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; text-align: left; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); min-height: 52px; }
+  .list-btn:last-child { border-bottom: 0; }
+  .list-btn b { font-size: 14px; display: block; }
+  .list-btn small { font-size: 12px; color: var(--muted); }
+  .field input { border: 1.5px solid #D9DCEA; border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--ink); background: #fff; }
   @media (prefers-reduced-motion: reduce) { .animate .ring, .animate .pop { animation: none; } .tile { transition: none; } }
 </style>
 </head>
@@ -145,6 +169,18 @@
     search: (c) => svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', c, 18),
     up: (c) => svg('<path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/>', c),
     down: (c) => svg('<path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/>', c),
+    wifi: (c) => svg('<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10.5 10.5 0 0 1 14 0M8.5 15.5a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>', c),
+    mail: (c) => svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', c),
+    cloud: (c) => svg('<path d="M7 18a5 5 0 0 1-.5-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>', c),
+    camera: (c) => svg('<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>', c),
+    globe: (c) => svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', c),
+    phoneKey: (c) => svg('<rect x="6" y="2" width="12" height="20" rx="3"/><circle cx="12" cy="11" r="2"/><path d="M12 13v3"/>', c),
+    people: (c) => svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>', c),
+    mouse: (c) => svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>', c),
+    battery: (c) => svg('<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M5 10v4M8 10v4"/>', c, 18),
+    alert: (c) => svg('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>', c, 18),
+    close: (c) => svg('<path d="M6 6l12 12M18 6L6 18"/>', c, 16),
+    chevron: (c) => svg('<path d="M9 6l6 6-6 6"/>', c, 16),
     star: (filled) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="${filled ? '#FCD34D' : 'none'}" stroke="#FCD34D" stroke-width="2" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.6L12 17.1l-5.9 3.3 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>`
   };
 
@@ -157,8 +193,19 @@
     printer: { title: 'Your printer is back', sub: 'Fixed in 18 seconds. Your document is printing now.',
       steps: ['Found a stuck job in the print queue', 'Restarted the print service', 'Sent your document again'] },
     disk: { title: 'You have 14.2 GB more space', sub: 'We only cleared temporary files. Your documents were not touched.',
-      steps: ['Removed old temporary files (6.1 GB)', 'Cleared update downloads (5.4 GB)', 'Emptied browser caches (2.7 GB)'] }
+      steps: ['Removed old temporary files (6.1 GB)', 'Cleared update downloads (5.4 GB)', 'Emptied browser caches (2.7 GB)'] },
+    wifi: { title: 'You are back online', sub: 'Wi-Fi and VPN are connected again. It took 22 seconds.',
+      steps: ['Checked Wi-Fi, internet and company network', 'Refreshed the network address and name lookup', 'Reconnected the VPN'] },
+    outlook: { title: 'Outlook and Teams are syncing again', sub: 'Your mail and chats are up to date. No messages were lost.',
+      steps: ['Cleared the Teams cache', 'Reset Outlook add-ins to the approved set', 'Restarted Outlook and Teams'] },
+    onedrive: { title: 'Your files are syncing again', sub: 'OneDrive is up to date and your S: and H: drives are back.',
+      steps: ['Restarted OneDrive', 'Kept both copies of 2 files that changed in two places', 'Reconnected your S: and H: drives'] },
+    av: { title: 'Your meeting setup is ready', sub: 'Microphone, speakers, camera and screen all work.',
+      steps: ['Set your headset as the microphone and speakers', 'Turned the camera back on', 'Reset the layout for your second screen'] },
+    browser: { title: 'Your browser is working again', sub: 'Company sites open without certificate errors. Saved passwords were not touched.',
+      steps: ['Cleared the cache for the failing site', 'Reset extensions to the approved set', 'Reloaded company certificates'] }
   };
+  const FIX_LABELS = { printer: 'Fix printer', disk: 'Free up space', wifi: 'Fix Wi-Fi and VPN', outlook: 'Fix Outlook and Teams', onedrive: 'Fix OneDrive and drives', av: 'Test my meeting setup', browser: 'Fix my browser' };
   const PWD = {
     reset: {
       1: ['STEP 1 OF 3', 'Reset your password', 'First, let us make sure it is really you. We sent a request to your phone.', 'I approved it'],
@@ -169,7 +216,17 @@
       1: ['STEP 1 OF 3', 'Unlock your account', 'First, let us make sure it is really you. We sent a request to your phone.', 'I approved it'],
       2: ['STEP 2 OF 3', 'Found the cause', 'An old password is still saved for the shared drive. That is what keeps locking you out. Remove it?', 'Remove it and unlock'],
       3: ['ALL DONE', 'You are unlocked', 'Your account is unlocked and the old saved password is gone, so this should not happen again.', 'Back to home']
+    },
+    mfa: {
+      1: ['STEP 1 OF 3', 'Reset your authenticator', 'Lost or changed your phone? First, verify with another method. We sent a code to your registered mobile number.', 'I entered the code'],
+      2: ['STEP 2 OF 3', 'Set up your new phone', 'Open the secure company sign-in page and scan the QR code with the authenticator app on your new phone.', 'Open secure sign-in page'],
+      3: ['ALL DONE', 'Authenticator updated', 'Your new phone is set up and the old one was removed from your account.', 'Back to home']
     }
+  };
+  const VERIFY_BOX = {
+    reset: ['Check your phone', 'Tap Approve in your authenticator app'],
+    unlock: ['Check your phone', 'Tap Approve in your authenticator app'],
+    mfa: ['Check your text messages', 'Enter the 6-digit code on the secure page']
   };
   const APPS = [
     { id: 'pdf', name: 'PDF Editor', note: 'Approved. Installs in about 2 min', tags: 'pdf acrobat reader document', letter: 'P', tint: '#FDE8E8', ink: '#B91C1C', kind: 'install' },
@@ -189,11 +246,50 @@
     ['Wi-Fi certificate', 'Valid until 12 Mar 2027. Renews by itself.', 'ok', '81 days'],
     ['VPN certificate', 'Expires 9 Jan 2027. Renewal starts tonight.', 'warn', '19 days']
   ];
+  const HEALTH = [
+    ['Disk health', 'No warning signs from the drive', 'ok', 'Healthy'],
+    ['Battery health', '76% of original capacity. A replacement is worth ordering.', 'warn', 'Wearing'],
+    ['Windows and Office activation', 'Activated', 'ok', 'Active'],
+    ['Adobe Acrobat licence', 'Expires 2 Jan 2027. Renewal requested from the licence owner.', 'warn', '12 days']
+  ];
+  const PERIPHERALS = [
+    { id: 'mouse', name: 'Wireless mouse', note: 'Approved automatically', auto: true },
+    { id: 'keyboard', name: 'Keyboard', note: 'Approved automatically', auto: true },
+    { id: 'headset', name: 'Headset with microphone', note: 'Approved automatically', auto: true },
+    { id: 'charger', name: 'Laptop charger', note: 'Approved automatically', auto: true },
+    { id: 'battery', name: 'Replacement battery', note: 'Fitted by Desktop Support', auto: true },
+    { id: 'webcam', name: 'HD webcam', note: 'Needs manager approval', auto: false },
+    { id: 'dock', name: 'Docking station', note: 'Needs manager approval', auto: false },
+    { id: 'monitor', name: 'Second monitor', note: 'Needs manager approval', auto: false }
+  ];
+  const RESOURCES = {
+    'Shared mailbox': ['finance-team@company.example', 'helpdesk@company.example', 'marketing@company.example'],
+    'Shared folder': ['S:\\Finance\\Reports', 'S:\\Projects\\2027', 'S:\\HR\\Policies'],
+    'Group or team': ['Sales EMEA', 'Project Phoenix', 'All Managers']
+  };
+  const OUTAGE = { id: 'INC0099881', title: 'Email is slow for everyone right now', text: 'Messages may take up to 15 minutes to arrive. IT is on it. Next update by 2:30 PM.', words: ['email', 'mail', 'outlook', 'inbox', 'send', 'slow mail'] };
+  // Smart search: plain words mapped to the matching fix or request.
+  const INTENTS = [
+    { go: 'fix-wifi', label: 'Fix Wi-Fi and VPN', hint: 'Reconnects you in about 30 seconds', words: ['wifi', 'wi-fi', 'internet', 'vpn', 'network', 'offline', 'connect', 'connection', 'disconnect'] },
+    { go: 'fix-outlook', label: 'Fix Outlook and Teams', hint: 'Clears caches and restarts sync', words: ['outlook', 'teams', 'email', 'mail', 'calendar', 'chat', 'sync'] },
+    { go: 'fix-onedrive', label: 'Fix OneDrive and drives', hint: 'Fixes sync and reconnects drives', words: ['onedrive', 'drive', 'files', 'folder', 'sync', 'sharepoint', 's:', 'h:', 'mapped'] },
+    { go: 'fix-av', label: 'Test my meeting setup', hint: 'Microphone, speakers, camera and screen', words: ['audio', 'sound', 'mic', 'microphone', 'headset', 'speaker', 'camera', 'webcam', 'video', 'screen', 'monitor', 'display', 'meeting'] },
+    { go: 'fix-browser', label: 'Fix my browser', hint: 'Cache, extensions and certificate errors', words: ['browser', 'chrome', 'edge', 'website', 'site', 'certificate', 'page', 'cookies'] },
+    { go: 'fix-printer', label: 'Fix printer', hint: 'Clears stuck print jobs', words: ['print', 'printer', 'printing'] },
+    { go: 'fix-disk', label: 'Free up space', hint: 'Removes temporary files only', words: ['disk', 'space', 'storage', 'full'] },
+    { go: 'pwd', label: 'Reset password', hint: 'Three quick steps', words: ['password', 'forgot', 'expired', 'reset'] },
+    { go: 'unlock', label: 'Unlock account', hint: 'Finds what keeps locking you out', words: ['locked', 'lock', 'lockout', 'unlock'] },
+    { go: 'mfa', label: 'Reset my authenticator', hint: 'New or lost phone', words: ['mfa', 'authenticator', 'new phone', 'lost phone', 'two-factor', '2fa', 'code'] },
+    { go: 'access', label: 'Request access', hint: 'Shared mailbox, folder or group', words: ['access', 'permission', 'shared mailbox', 'group', 'team', 'folder'] },
+    { go: 'peripherals', label: 'Request equipment', hint: 'Mouse, headset, dock and more', words: ['mouse', 'keyboard', 'headset', 'dock', 'charger', 'battery', 'equipment', 'hardware', 'webcam', 'monitor'] },
+    { go: 'apps', label: 'Get an app', hint: 'Install from the approved catalog', words: ['app', 'install', 'software', 'program', 'zoom', 'pdf', 'visio', 'figma'] }
+  ];
   const TIME_SLOTS = ['Tonight at 8 PM', 'Tomorrow at 7 AM', 'Tomorrow at 12 PM'];
 
   // ---------- state ----------
   const state = {
-    screen: 'home', fix: 'printer', pwd: 1, unlock: false, rated: false,
+    screen: 'home', fix: 'printer', pwd: 1, flow: 'reset', rated: false, help: '', outageJoined: false, outageHidden: false,
+    location: 'My desk', ordered: {},
     restartAt: null, picking: false, installed: {}, installing: {}, query: '',
     undone: {}, dismissed: {}, stars: 0, quietHours: true, meetings: true, weekly: true,
     requests: [
@@ -212,6 +308,53 @@
     nextTicket: 123457
   };
   const timers = [];
+
+  // ---------- live CPU and RAM ----------
+  // A browser page cannot read real CPU or memory, so this preview simulates them.
+  // The real agent reads them on the device (see the spec) and streams them to this panel.
+  const RAM_TOTAL = 16;
+  const perf = { cpu: [], ram: [], top: 'Microsoft Teams' };
+  const TOP_APPS = ['Microsoft Teams', 'Google Chrome', 'Outlook', 'Excel', 'Zoom'];
+  (function seed() { let c = 22, r = 9.4; for (let i = 0; i < 30; i++) { c = nextCpu(c); r = nextRam(r); perf.cpu.push(c); perf.ram.push(r); } })();
+  function nextCpu(c) { const spike = Math.random() < 0.08 ? 35 : 0; return Math.round(Math.min(98, Math.max(4, c * 0.7 + 20 * 0.3 + (Math.random() - 0.5) * 16 + spike))); }
+  function nextRam(r) { return Math.round(Math.min(RAM_TOTAL * 0.95, Math.max(6, r + (Math.random() - 0.5) * 0.5)) * 10) / 10; }
+  const level = (pct) => (pct >= 90 ? ['#DC2626', 'Very busy'] : pct >= 70 ? ['#D97706', 'Busy'] : ['#16A34A', 'Normal']);
+  const sparkPoints = (list, max) => list.map((v, i) => `${(i / (list.length - 1)) * 100},${26 - (v / max) * 24}`).join(' ');
+  function perfBlock() {
+    const cpu = perf.cpu[perf.cpu.length - 1], ram = perf.ram[perf.ram.length - 1];
+    const ramPct = Math.round((ram / RAM_TOTAL) * 100);
+    const row = (id, label, pct, text, list, max) => `<div>
+        <div class="meter-row"><b>${label}</b>
+          <div class="meter-track" role="meter" id="${id}-meter" aria-label="${label} use" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${text}"><div class="meter-fill" id="${id}-fill" style="width:${pct}%;background:${level(pct)[0]}"></div></div>
+          <span class="meter-val" id="${id}-val">${text}</span></div>
+        <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline id="${id}-spark" fill="none" stroke="${level(pct)[0]}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${sparkPoints(list, max)}"/></svg>
+      </div>`;
+    return `<section class="card perf" id="perf" aria-label="Live performance">
+      <div class="perf-head"><span style="font-size:14px;font-weight:800"><span class="live-dot" aria-hidden="true"></span>Live performance</span><span class="pill ${Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok'}" id="perf-status">${level(Math.max(cpu, ramPct))[1]}</span></div>
+      ${row('cpu', 'CPU', cpu, cpu + '%', perf.cpu, 100)}
+      ${row('ram', 'RAM', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL)}
+      <div class="sub" style="font-size:12px" id="perf-top">Using the most right now: ${perf.top}</div>
+      <div class="sub" style="font-size:11px;color:#7A7F96">Simulated in this preview. Updates every 2 seconds.</div>
+    </section>`;
+  }
+  function tickPerf() {
+    perf.cpu = perf.cpu.slice(1).concat(nextCpu(perf.cpu[perf.cpu.length - 1]));
+    perf.ram = perf.ram.slice(1).concat(nextRam(perf.ram[perf.ram.length - 1]));
+    if (Math.random() < 0.15) perf.top = TOP_APPS[Math.floor(Math.random() * TOP_APPS.length)];
+    const box = document.getElementById('perf');
+    if (!box || document.hidden) return;
+    const cpu = perf.cpu[perf.cpu.length - 1], ram = perf.ram[perf.ram.length - 1], ramPct = Math.round((ram / RAM_TOTAL) * 100);
+    [['cpu', cpu, cpu + '%', perf.cpu, 100], ['ram', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL]].forEach(([id, pct, text, list, max]) => {
+      const colour = level(pct)[0];
+      const fill = document.getElementById(id + '-fill'); fill.style.width = pct + '%'; fill.style.background = colour;
+      const m = document.getElementById(id + '-meter'); m.setAttribute('aria-valuenow', pct); m.setAttribute('aria-valuetext', text);
+      document.getElementById(id + '-val').textContent = text;
+      const sp = document.getElementById(id + '-spark'); sp.setAttribute('points', sparkPoints(list, max)); sp.setAttribute('stroke', colour);
+    });
+    const st = document.getElementById('perf-status'); st.textContent = level(Math.max(cpu, ramPct))[1]; st.className = 'pill ' + (Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok');
+    document.getElementById('perf-top').textContent = 'Using the most right now: ' + perf.top;
+  }
+  setInterval(tickPerf, 2000);
   const announce = (msg) => { document.getElementById('live').textContent = msg; };
   const set = (patch, opts) => { Object.assign(state, patch); render(opts); };
 
@@ -244,9 +387,79 @@
     }).join('');
   }
 
+  function outageBlock() {
+    if (state.outageHidden) return '';
+    return `<section class="outage" aria-label="Known problem">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <span style="flex-shrink:0;margin-top:1px">${I.alert('#C2410C')}</span>
+        <div style="flex:1;min-width:0"><b>${OUTAGE.title}</b><p>${OUTAGE.text}</p></div>
+        <button class="icon-btn" style="width:36px;height:36px;background:transparent" aria-label="Hide this message" data-act="outage-hide">${I.close('#7C2D12')}</button>
+      </div>
+      ${state.outageJoined
+        ? `<div style="font-size:12.5px;font-weight:600;color:#7C2D12">Thanks. You are added to ${OUTAGE.id} and we will tell you when it is fixed. No need to raise a ticket.</div>`
+        : '<button class="btn" style="background:#fff;color:#7C2D12;border:1.5px solid #FDBA74;min-height:40px;font-size:13px;align-self:flex-start" data-act="outage-join">This affects me too</button>'}
+    </section>`;
+  }
+
+  function matchIntents(q) {
+    const s = q.trim().toLowerCase();
+    if (s.length < 2) return [];
+    const tokens = s.split(/[^a-z0-9:-]+/).filter((w) => w.length > 1);
+    return INTENTS.map((it) => {
+      let score = 0;
+      it.words.forEach((w) => { if (w.includes(' ') ? s.includes(w) : tokens.some((tk) => tk === w || (tk.length >= 4 && w.startsWith(tk)) || (w.length >= 4 && tk.startsWith(w)))) score += w.length; });
+      if (it.label.toLowerCase().includes(s)) score += 5;
+      return { it, score };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 4).map((x) => x.it);
+  }
+
+  function helpResults() {
+    const q = state.help;
+    if (q.trim().length < 2) return '';
+    const s = q.toLowerCase();
+    const outageHit = !state.outageHidden && OUTAGE.words.some((w) => s.includes(w));
+    const hits = matchIntents(q);
+    let html = '';
+    if (outageHit) html += `<button class="suggestion" data-act="outage-join-search"><span style="flex-shrink:0">${I.alert('#C2410C')}</span><span><b style="font-size:13.5px">Known problem: ${OUTAGE.title.toLowerCase()}</b><small>Join ${OUTAGE.id} instead of raising a new ticket</small></span></button>`;
+    html += hits.map((it) => `<button class="suggestion" data-go="${it.go}"><span style="flex-shrink:0">${I.chevron('#4F46E5')}</span><span><b style="font-size:13.5px">${it.label}</b><small>${it.hint}</small></span></button>`).join('');
+    html += `<button class="suggestion" data-act="search-ticket"><span style="flex-shrink:0">${I.chat('#BE185D')}</span><span><b style="font-size:13.5px">${hits.length || outageHit ? 'None of these? Ask IT' : 'No quick fix found. Ask IT'}</b><small>We will add "${esc(q.trim().slice(0, 40))}" to your request</small></span></button>`;
+    return `<div class="suggestions" role="list" aria-label="Suggested fixes">${html}</div>`;
+  }
+
+  const listBtn = (go, bg, icon, label, hint) => `<button class="list-btn" data-go="${go}"><span style="width:36px;height:36px;border-radius:10px;background:${bg};display:flex;align-items:center;justify-content:center;flex-shrink:0">${icon}</span><span style="flex:1;min-width:0"><b>${label}</b><small>${hint}</small></span>${I.chevron('#9CA0B5')}</button>`;
+  const rowsOf = (list, restartAware) => list.map(([n, d, k, s]) => {
+    const restartRow = restartAware && n === 'Windows updates' && state.restartAt;
+    return `<div class="row"><div class="grow"><b>${n}</b><small>${restartRow ? 'Installs when you restart ' + state.restartAt.toLowerCase() : d}</small></div><span class="pill ${restartRow ? 'ok' : k}" style="font-size:12px;font-weight:700">${restartRow ? 'Planned' : s}</span></div>`;
+  }).join('');
+
+  function addRequest(title, status, steps) {
+    const id = 'INC0' + state.nextTicket;
+    state.requests = [{ id, title, status, timeline: steps }].concat(state.requests);
+    state.nextTicket += 1;
+    return id;
+  }
+
+  function orderItem(x) {
+    if (!x || state.ordered[x.id]) return;
+    addRequest(x.name + ' to ' + state.location.toLowerCase(), x.auto ? 'Approved' : 'Waiting for approval', x.auto ? [
+      ['Request created', 'Just now', '#16A34A', 600],
+      ['Approved automatically', 'Just now', '#16A34A', 600],
+      ['On its way', 'Usually within 2 working days', '#4F46E5', 800],
+      ['Delivered', 'We will tell you when it arrives', '#D9DCEA', 500]] : [
+      ['Request created', 'Just now', '#16A34A', 600],
+      ['Waiting for your manager to approve', 'They have been notified', '#4F46E5', 800],
+      ['Delivered', 'After approval, usually within 3 working days', '#D9DCEA', 500]]);
+    state.ordered = Object.assign({}, state.ordered, { [x.id]: state.location });
+  }
+
   const screens = {
     home: () => `
       <h1 class="sr" tabindex="-1">Home</h1>
+      <div class="help-search">
+        <label class="search"><span style="flex-shrink:0">${I.search('#5B6075')}</span><span class="sr">Describe your problem</span><input id="help-search" type="search" autocomplete="off" placeholder="What's wrong? Try: headset not working" value="${esc(state.help)}"></label>
+        <div id="help-results">${helpResults()}</div>
+      </div>
+      ${outageBlock()}
       <div class="card health">
         <div style="position:relative;width:92px;height:92px;flex-shrink:0">
           <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="#E4F4EA" stroke-width="9"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="#16A34A" stroke-width="9" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="0" transform="rotate(-90 46 46)"/></svg>
@@ -257,6 +470,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span>${state.restartAt ? '<span class="pill ok">Restart planned</span>' : '<span class="pill warn">1 update</span>'}</div>
         </div>
       </div>
+      ${perfBlock()}
       <button class="banner" data-go="activity"><div><b>3 things fixed for you this week</b><small>About 26 minutes of waiting saved</small></div><span>See what we did</span></button>
       <div class="label">What do you need?</div>
       <div class="tiles">
@@ -267,6 +481,7 @@
         ${tile('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app')}
         ${tile('new-request', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
       </div>
+      <button class="btn secondary" data-go="all" style="min-height:48px">More ways we can help</button>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:10px;align-items:flex-start">
           <span style="width:32px;height:32px;border-radius:10px;background:#FEF3C7;display:flex;align-items:center;justify-content:center;flex-shrink:0">${I.restart('#B45309')}</span>
@@ -291,19 +506,20 @@
     },
 
     pwd: () => {
-      const [label, heading, body, cta] = PWD[state.unlock ? 'unlock' : 'reset'][state.pwd];
+      const [label, heading, body, cta] = PWD[state.flow][state.pwd];
+      const [vTitle, vText] = VERIFY_BOX[state.flow];
       return `${back()}
       <div class="bars" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${state.pwd}"><span class="on"></span><span class="${state.pwd >= 2 ? 'on' : ''}"></span><span class="${state.pwd >= 3 ? 'on' : ''}"></span></div>
       <div style="font-size:12px;font-weight:700;color:#5B6075">${label}</div>
       <div class="card" style="border-radius:18px;padding:22px 18px;display:flex;flex-direction:column;gap:14px">
         <h1 class="h1" tabindex="-1">${heading}</h1>
         <div style="font-size:14px;color:#5B6075;line-height:1.5">${body}</div>
-        ${state.pwd === 1 ? `<div style="display:flex;align-items:center;gap:12px;background:#EEF0FF;border-radius:14px;padding:14px">${I.phone('#4F46E5')}<div style="font-size:13px"><div style="font-weight:700">Check your phone</div><div style="color:#4B5068">Tap Approve in your authenticator app</div></div></div>` : ''}
+        ${state.pwd === 1 ? `<div style="display:flex;align-items:center;gap:12px;background:#EEF0FF;border-radius:14px;padding:14px">${I.phone('#4F46E5')}<div style="font-size:13px"><div style="font-weight:700">${vTitle}</div><div style="color:#4B5068">${vText}</div></div></div>` : ''}
         ${state.pwd < 3
           ? `<button class="btn primary" style="min-height:48px;font-size:14.5px" data-act="pwd-next">${cta}</button>`
           : `<button class="btn success" style="min-height:48px;font-size:14.5px" data-go="home">${cta}</button>`}
       </div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#5B6075;padding:0 4px">${I.shield('#5B6075')}<span>ZeroWait never sees or stores your password.</span></div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#5B6075;padding:0 4px">${I.shield('#5B6075')}<span>${state.flow === 'mfa' ? 'ZeroWait never sees your codes or your account secrets.' : 'ZeroWait never sees or stores your password.'}</span></div>
       <a href="#" data-go="new-request" style="font-size:13px;padding:4px">Having trouble? Get help from IT</a>`;
     },
 
@@ -316,10 +532,11 @@
 
     prot: () => `
       ${title('Device protection', 'Checked every hour. You are protected.')}
-      <div class="card" style="padding:4px 16px">${CHECKS.map(([n, d, k, s]) => {
-        const restartRow = n === 'Windows updates' && state.restartAt;
-        return `<div class="row"><div class="grow"><b>${n}</b><small>${restartRow ? 'Installs when you restart ' + state.restartAt.toLowerCase() : d}</small></div><span class="pill ${restartRow ? 'ok' : k}" style="font-size:12px;font-weight:700">${restartRow ? 'Planned' : s}</span></div>`;
-      }).join('')}</div>`,
+      <div class="label">Security</div>
+      <div class="card" style="padding:4px 16px" id="security-checks">${rowsOf(CHECKS, true)}</div>
+      <div class="label">Device health and licences</div>
+      <div class="card" style="padding:4px 16px" id="health-checks">${rowsOf(HEALTH, false)}</div>
+      ${state.ordered.battery ? '<div class="note-ok">A replacement battery is on its way. Desktop Support will contact you to fit it.</div>' : '<button class="btn primary" data-act="battery-request">Order a replacement battery</button>'}`,
 
     tickets: () => `
       ${title('Your requests', 'We already sent IT your device details, so nobody will ask twice.')}
@@ -327,7 +544,7 @@
       <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
           <div style="min-width:0"><div style="font-size:12px;font-weight:700;color:#5B6075">${r.id}</div><div style="font-weight:700;font-size:15px;overflow-wrap:anywhere">${esc(r.title)}</div></div>
-          <span class="pill ${r.status === 'New' ? 'warn' : 'brand'}" style="font-size:12px;font-weight:700">${r.status}</span>
+          <span class="pill ${r.status === 'New' || r.status === 'Waiting for approval' ? 'warn' : r.status === 'Approved' ? 'ok' : 'brand'}" style="font-size:12px;font-weight:700">${r.status}</span>
         </div>
         <div>${r.timeline.map(([l, w, c, fw], i) => `<div class="timeline-item"><div class="rail"><span class="dot" style="background:${c}"></span>${i < r.timeline.length - 1 ? '<span class="line"></span>' : ''}</div><div style="padding-bottom:10px"><div style="font-size:13.5px;font-weight:${fw};color:${fw === 500 ? '#5B6075' : '#1B1D29'}">${l}</div><div class="sub" style="font-size:12px">${esc(w)}</div></div></div>`).join('')}</div>
       </div>`).join('')}
@@ -352,6 +569,63 @@
       <div class="card" style="padding:4px 16px">${state.activity.map((a) => {
         const undone = state.undone[a.id];
         return `<div class="row"><span style="width:36px;height:36px;border-radius:10px;background:${undone ? '#F1F2F7' : '#E7F6EE'};display:flex;align-items:center;justify-content:center;flex-shrink:0">${undone ? I.restart('#5B6075') : I.check('#15803D', 16, 3)}</span><div class="grow"><b style="font-size:13.5px">${a.title}</b><small>${undone ? 'Undone. Files were restored from quarantine.' : a.when}</small></div>${a.undo && !undone ? `<button class="btn secondary" style="min-height:36px;font-size:12.5px;border-radius:10px" data-undo="${a.id}" aria-label="Undo: ${a.title}">Undo</button>` : ''}</div>`;
+      }).join('')}</div>`,
+
+    all: () => `
+      ${back()}
+      ${title('How can we help?', 'Pick what you need. Most things take under a minute.')}
+      <div class="label">Fix it for me</div>
+      <div class="card" style="padding:0 16px">
+        ${listBtn('fix-wifi', '#E6F0FF', I.wifi('#1D4ED8'), 'Wi-Fi and VPN', 'Reconnects you in about 30 seconds')}
+        ${listBtn('fix-outlook', '#E6F0FF', I.mail('#1D4ED8'), 'Outlook and Teams', 'Fixes stuck mail, chat and calendar sync')}
+        ${listBtn('fix-onedrive', '#E6F0FF', I.cloud('#1D4ED8'), 'OneDrive and shared drives', 'Fixes sync problems and missing drives')}
+        ${listBtn('fix-av', '#E6F0FF', I.camera('#1D4ED8'), 'Meeting setup', 'Microphone, speakers, camera and screens')}
+        ${listBtn('fix-browser', '#E6F0FF', I.globe('#1D4ED8'), 'Browser', 'Crashes, slow pages and certificate errors')}
+        ${listBtn('fix-printer', '#E6F6FB', I.printer('#0E7490'), 'Printer', 'Clears stuck print jobs')}
+        ${listBtn('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Disk space', 'Removes temporary files only')}
+      </div>
+      <div class="label">Sign-in and access</div>
+      <div class="card" style="padding:0 16px">
+        ${listBtn('pwd', '#EEF0FF', I.key('#4F46E5'), 'Reset password', 'Three quick steps')}
+        ${listBtn('unlock', '#FFF1E6', I.lock('#C2410C'), 'Unlock account', 'Finds what keeps locking you out')}
+        ${listBtn('mfa', '#EEF0FF', I.phoneKey('#4F46E5'), 'Reset my authenticator', 'New or lost phone')}
+        ${listBtn('access', '#EEF0FF', I.people('#4F46E5'), 'Request access', 'Shared mailbox, folder or group')}
+      </div>
+      <div class="label">Request something</div>
+      <div class="card" style="padding:0 16px">
+        ${listBtn('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app', 'Install from the approved catalog')}
+        ${listBtn('peripherals', '#F3EAFE', I.mouse('#7E22CE'), 'Request equipment', 'Mouse, headset, dock and more')}
+        ${listBtn('new-request', '#FDEBF3', I.chat('#BE185D'), 'Something else', 'Ask IT with your device details attached')}
+      </div>`,
+
+    access: () => `
+      ${back()}
+      ${title('Request access', 'The owner or your manager approves it. Most requests are done the same day.')}
+      <form class="card" id="access-form" style="display:flex;flex-direction:column;gap:14px" novalidate>
+        <label class="field">What do you need access to?
+          <select id="acc-type">${Object.keys(RESOURCES).map((k) => `<option>${k}</option>`).join('')}</select>
+        </label>
+        <label class="field">Which one?
+          <input id="acc-name" list="acc-options" autocomplete="off" placeholder="Start typing a name">
+          <datalist id="acc-options">${RESOURCES['Shared mailbox'].map((r) => `<option value="${esc(r)}"></option>`).join('')}</datalist>
+        </label>
+        <label class="field">Why do you need it?
+          <textarea id="acc-reason" maxlength="300" placeholder="For example: I am covering the finance inbox while Sam is on leave"></textarea>
+        </label>
+        <div id="acc-error" role="alert" style="font-size:12.5px;color:#B91C1C;font-weight:600"></div>
+        <button class="btn primary" type="submit" style="min-height:48px;font-size:14.5px">Send for approval</button>
+      </form>`,
+
+    peripherals: () => `
+      ${back()}
+      ${title('Request equipment', 'Small items are approved automatically.')}
+      <label class="field" style="padding:0 4px">Deliver to
+        <select id="deliver-to">${['My desk', 'Office reception', 'My home address'].map((o) => `<option ${state.location === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+      </label>
+      <div class="card" style="padding:4px 16px">${PERIPHERALS.map((x) => {
+        const done = state.ordered[x.id];
+        const label = done ? (x.auto ? 'Ordered' : 'Requested') : (x.auto ? 'Order' : 'Request');
+        return `<div class="row"><div class="grow"><b>${x.name}</b><small>${done ? 'Delivering to ' + esc(done).toLowerCase() : x.note}</small></div><button class="btn" style="min-width:96px;min-height:40px;font-size:13px;border-radius:10px;${done ? 'background:#E7F6EE;color:#166534' : 'background:#4F46E5;color:#fff'}" data-order="${x.id}" ${done ? 'disabled' : ''} aria-label="${label} ${x.name}">${label}</button></div>`;
       }).join('')}</div>`,
 
     settings: () => `
@@ -382,6 +656,9 @@
       ${toast('disk', '#E7F6EE', I.disk('#15803D'), 'We freed 9.8 GB for you', state.undone.a2 ? 'You undid this cleanup. Your files are back.' : 'Only temporary files. Your documents were not touched.',
         state.undone.a2 ? '' : '<button class="btn secondary" data-undo="a2">Undo</button><button class="btn soft" data-go="activity">Show details</button>')}
       ${toast('vpn', '#E7F6EE', I.shieldOk('#15803D'), 'Your VPN access was renewed', 'Your VPN certificate was due to expire in 19 days. It now runs until January 2028.')}
+      <h2>EARLY WARNINGS</h2>
+      ${state.ordered.battery ? toast('battery-ok', '#E7F6EE', I.battery('#15803D'), 'Replacement battery ordered', 'Desktop Support will contact you to fit it.') : toast('battery', '#FEF3C7', I.battery('#B45309'), 'Your battery is wearing out', 'It holds 76% of its original charge. Order a free replacement before it lets you down.',
+        '<button class="btn primary" data-act="battery-request">Order replacement</button><button class="btn secondary" data-dismiss="battery" data-msg="OK. We will remind you next month.">Later</button>')}
       <h2>WHEN WE NEED YOU</h2>
       ${toast('restart', '#FEF3C7', I.restart('#B45309'), state.restartAt ? 'Restart planned' : 'Restart tonight to finish an update?',
         state.restartAt ? `We will restart ${state.restartAt.toLowerCase()} and reopen your apps.` : 'It keeps your laptop safe and takes about 4 minutes.', restartActions)}
@@ -401,7 +678,7 @@
   // ---------- render ----------
   const content = document.getElementById('content');
   const nav = document.getElementById('nav');
-  const TAB_OF = { prot: 'prot', tickets: 'tickets', 'new-request': 'tickets', activity: 'activity' };
+  const TAB_OF = { prot: 'prot', tickets: 'tickets', 'new-request': 'tickets', activity: 'activity', access: 'home', peripherals: 'home', all: 'home' };
   function render(opts) {
     const changedScreen = content.dataset.screen !== state.screen;
     content.innerHTML = screens[state.screen]();
@@ -423,17 +700,17 @@
     // Finish any install that is still running before leaving the screen.
     timers.forEach(clearTimeout); timers.length = 0;
     Object.keys(state.installing).forEach((id) => { delete state.installing[id]; state.installed[id] = true; });
-    if (target === 'fix-printer') return set({ screen: 'fix', fix: 'printer', rated: false });
-    if (target === 'fix-disk') return set({ screen: 'fix', fix: 'disk', rated: false });
-    if (target === 'pwd') return set({ screen: 'pwd', pwd: 1, unlock: false });
-    if (target === 'unlock') return set({ screen: 'pwd', pwd: 1, unlock: true });
+    state.help = '';
+    if (target.indexOf('fix-') === 0) return set({ screen: 'fix', fix: target.slice(4), rated: false });
+    if (target === 'pwd') return set({ screen: 'pwd', pwd: 1, flow: 'reset' });
+    if (target === 'unlock' || target === 'mfa') return set({ screen: 'pwd', pwd: 1, flow: target });
     if (target === 'apps') return set({ screen: 'apps', query: '' });
     set({ screen: target, picking: false });
   }
 
   // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-go],[data-act],[data-install],[data-restart],[data-undo],[data-dismiss],[data-stars]');
+    const el = e.target.closest('[data-go],[data-act],[data-install],[data-restart],[data-undo],[data-dismiss],[data-stars],[data-order]');
     if (!el || el.disabled) return;
     e.preventDefault();
     const d = el.dataset;
@@ -442,6 +719,12 @@
     if (d.undo) { announce('Undone'); return set({ undone: Object.assign({}, state.undone, { [d.undo]: true }) }, { keepFocus: true }); }
     if (d.dismiss) return set({ dismissed: Object.assign({}, state.dismissed, { [d.dismiss]: d.msg }) }, { keepFocus: true });
     if (d.stars) return set({ stars: Number(d.stars) }, { keepFocus: true });
+    if (d.order) {
+      const x = PERIPHERALS.find((p) => p.id === d.order);
+      orderItem(x);
+      announce(x.name + (x.auto ? ' ordered' : ' sent for approval'));
+      return set({}, { keepFocus: true });
+    }
     if (d.install) {
       const id = d.install, app = APPS.find((a) => a.id === id);
       set({ installing: Object.assign({}, state.installing, { [id]: true }) }, { keepFocus: true });
@@ -455,6 +738,20 @@
     }
     switch (d.act) {
       case 'rate': return set({ rated: true }, { keepFocus: true });
+      case 'outage-hide': announce('Message hidden'); set({ outageHidden: true }, { keepFocus: true }); return document.getElementById('help-search').focus();
+      case 'outage-join': announce('Added to ' + OUTAGE.id); return set({ outageJoined: true }, { keepFocus: true });
+      case 'outage-join-search': announce('Added to ' + OUTAGE.id); state.help = ''; state.outageHidden = false; return set({ outageJoined: true }, { keepFocus: true });
+      case 'search-ticket': {
+        const q = state.help.trim();
+        go('new-request');
+        if (q) document.getElementById('req-text').value = q;
+        return;
+      }
+      case 'battery-request': {
+        orderItem(PERIPHERALS.find((p) => p.id === 'battery'));
+        announce('Replacement battery ordered');
+        return set({}, { keepFocus: true });
+      }
       case 'pwd-next': set({ pwd: Math.min(3, state.pwd + 1) }); return content.querySelector('h1').focus();
       case 'pick': return set({ picking: true }, { keepFocus: true });
       case 'pick-cancel': return set({ picking: false }, { keepFocus: true });
@@ -471,18 +768,51 @@
 
   // App search filters the list in place, so the text box keeps focus while typing.
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'help-search') {
+      state.help = e.target.value;
+      document.getElementById('help-results').innerHTML = helpResults();
+      return;
+    }
     if (e.target.id === 'app-search') {
       state.query = e.target.value;
       document.getElementById('app-list').innerHTML = appRows();
     }
   });
 
+  // Enter in the help box picks the top suggestion.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.id !== 'help-search') return;
+    const first = document.querySelector('#help-results .suggestion');
+    if (first) { e.preventDefault(); first.click(); }
+  });
+
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'acc-type') {
+      document.getElementById('acc-options').innerHTML = RESOURCES[e.target.value].map((r) => `<option value="${esc(r)}"></option>`).join('');
+      document.getElementById('acc-name').value = '';
+      return;
+    }
+    if (e.target.id === 'deliver-to') { state.location = e.target.value; return; }
     const key = e.target.dataset && e.target.dataset.setting;
     if (key) state[key] = e.target.checked;
   });
 
   document.addEventListener('submit', (e) => {
+    if (e.target.id === 'access-form') {
+      e.preventDefault();
+      const type = document.getElementById('acc-type').value;
+      const name = document.getElementById('acc-name').value.trim();
+      const reason = document.getElementById('acc-reason').value.trim();
+      const err = document.getElementById('acc-error');
+      if (name.length < 2) { err.textContent = 'Please say which ' + type.toLowerCase() + ' you need.'; return document.getElementById('acc-name').focus(); }
+      if (reason.length < 5) { err.textContent = 'Please add a few words on why, so your manager can approve it quickly.'; return document.getElementById('acc-reason').focus(); }
+      const id = addRequest('Access to ' + name, 'Waiting for approval', [
+        ['Request created', 'Just now · ' + type, '#16A34A', 600],
+        ['Waiting for your manager to approve', 'They have been notified', '#4F46E5', 800],
+        ['Access granted', 'Usually the same day after approval', '#D9DCEA', 500]]);
+      announce('Request ' + id + ' sent for approval');
+      return set({ screen: 'tickets' });
+    }
     if (e.target.id !== 'request-form') return;
     e.preventDefault();
     const text = document.getElementById('req-text').value.trim();
