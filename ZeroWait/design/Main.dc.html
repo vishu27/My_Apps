@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZeroWait app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+a{color:#4338CA;text-decoration:none}a:hover{color:#312E81}
+button{font-family:inherit;cursor:pointer}
+.tile{transition:transform .15s ease, box-shadow .15s ease}
+.tile:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(30,32,60,.10)}
+.ring{animation:draw 1.2s ease-out}
+@keyframes draw{from{stroke-dashoffset:239}to{stroke-dashoffset:0}}
+.pop{animation:pop .4s ease-out}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.ring,.pop{animation:none}.tile{transition:none}}
+</style>
+</helmet>
+<div style="width: 440px; height: 800px; box-sizing: border-box; background: #F5F6FB; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; color: #1B1D29">
+
+<!-- Header -->
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#4F46E5"></rect><path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div>
+<div style="font-weight: 800; font-size: 17px; letter-spacing: -0.2px">ZeroWait</div>
+<div style="font-size: 12px; color: #5B6075">Good morning, Alex</div>
+</div>
+</div>
+<button aria-label="Settings" style="width: 44px; height: 44px; border-radius: 12px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6075" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></button>
+</div>
+
+<!-- Content -->
+<div style="flex: 1; overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; gap: 18px; align-items: center">
+<div style="position: relative; width: 92px; height: 92px; flex-shrink: 0">
+<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="#E4F4EA" stroke-width="9"></circle><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="#16A34A" stroke-width="9" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="0" transform="rotate(-90 46 46)"></circle></svg>
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center"><svg class="pop" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<div>
+<div style="font-size: 20px; font-weight: 800; letter-spacing: -0.3px">All good</div>
+<div style="font-size: 13px; color: #5B6075">Your laptop is healthy. Checked 2 min ago.</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="font-size: 11.5px; font-weight: 600; color: #166534; background: #E7F6EE; padding: 4px 9px; border-radius: 999px">Security</span>
+<span style="font-size: 11.5px; font-weight: 600; color: #166534; background: #E7F6EE; padding: 4px 9px; border-radius: 999px">Storage</span>
+<span style="font-size: 11.5px; font-weight: 600; color: #166534; background: #E7F6EE; padding: 4px 9px; border-radius: 999px">Speed</span>
+<span style="font-size: 11.5px; font-weight: 600; color: #92400E; background: #FEF3C7; padding: 4px 9px; border-radius: 999px">1 update</span>
+</div>
+</div>
+</div>
+
+<a href="#" onClick="{{ goActivity }}" style="background: #4F46E5; color: #FFFFFF; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div>
+<div style="font-weight: 700; font-size: 14.5px">3 things fixed for you this week</div>
+<div style="font-size: 12.5px; color: #E0E7FF">About 26 minutes of waiting saved</div>
+</div>
+<span style="font-size: 13px; font-weight: 700; background: rgba(255,255,255,.16); padding: 8px 12px; border-radius: 10px; white-space: nowrap">See what we did</span>
+</a>
+
+<div style="font-size: 13px; font-weight: 700; color: #5B6075; padding: 4px 4px 0">What do you need?</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<button class="tile" onClick="{{ goPwd }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #EEF0FF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Reset password</span>
+</button>
+<button class="tile" onClick="{{ goUnlock }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #FFF1E6; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.5-2"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Unlock account</span>
+</button>
+<button class="tile" onClick="{{ goPrinter }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #E6F6FB; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Fix printer</span>
+</button>
+<button class="tile" onClick="{{ goDisk }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #E7F6EE; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"></ellipse><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Free up space</span>
+</button>
+<button class="tile" onClick="{{ goApps }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #F3EAFE; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7E22CE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><path d="M17.5 14v7M14 17.5h7"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Get an app</span>
+</button>
+<button class="tile" onClick="{{ goTickets }}" style="background: #FFFFFF; border: 0; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1B1D29">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #FDEBF3; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#BE185D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg></span>
+<span style="font-size: 12.5px; font-weight: 600">Talk to IT</span>
+</button>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<span style="width: 32px; height: 32px; border-radius: 10px; background: #FEF3C7; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"></path></svg></span>
+<div>
+<div style="font-weight: 700; font-size: 14px">Restart to finish 1 security update</div>
+<div style="font-size: 12.5px; color: #5B6075">Takes about 4 minutes. We will never restart during a meeting.</div>
+</div>
+</div>
+<sc-if value="{{ notScheduled }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px">
+<button onClick="{{ schedule }}" style="flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: #4F46E5; color: #FFFFFF; font-weight: 700; font-size: 13.5px">Tonight at 8 PM</button>
+<button style="flex: 1; min-height: 44px; border: 1.5px solid #D9DCEA; border-radius: 12px; background: #FFFFFF; color: #1B1D29; font-weight: 600; font-size: 13.5px">Pick a time</button>
+</div>
+</sc-if>
+<sc-if value="{{ scheduled }}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; font-weight: 600; color: #166534; background: #E7F6EE; border-radius: 10px; padding: 10px 12px">Done. We will restart tonight at 8 PM and reopen your apps.</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isFix }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="#" onClick="{{ goHome }}" style="font-size: 13px; font-weight: 600; padding: 8px 4px">Back</a>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 22px 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+<span class="pop" style="width: 64px; height: 64px; border-radius: 999px; background: #E7F6EE; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div style="font-size: 20px; font-weight: 800">{{ fixTitle }}</div>
+<div style="font-size: 13.5px; color: #5B6075">{{ fixSub }}</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 8px 16px">
+<sc-for list="{{ fixSteps }}" as="s" hint-placeholder-count="3">
+<div style="display: flex; gap: 12px; align-items: center; padding: 10px 0">
+<span style="width: 24px; height: 24px; border-radius: 999px; background: #16A34A; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<span style="font-size: 13.5px">{{ s.label }}</span>
+</div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<sc-if value="{{ notRated }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13.5px; font-weight: 600">Did that help?</span>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ rate }}" aria-label="Yes, it helped" style="width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #D9DCEA; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"></path></svg></button>
+<button onClick="{{ goTickets }}" aria-label="No, get help" style="width: 44px; height: 44px; border-radius: 12px; border: 1.5px solid #D9DCEA; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ rated }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13.5px; font-weight: 600; color: #166534">Thanks! Glad it is sorted.</span>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPwd }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="#" onClick="{{ goHome }}" style="font-size: 13px; font-weight: 600; padding: 8px 4px">Back</a>
+<div style="display: flex; gap: 6px">
+<span style="flex: 1; height: 6px; border-radius: 3px; background: #4F46E5"></span>
+<span style="flex: 1; height: 6px; border-radius: 3px; background: {{ bar2 }}"></span>
+<span style="flex: 1; height: 6px; border-radius: 3px; background: {{ bar3 }}"></span>
+</div>
+<div style="font-size: 12px; font-weight: 700; color: #5B6075">{{ pwdStepLabel }}</div>
+<div style="background: #FFFFFF; border-radius: 18px; padding: 22px 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 20px; font-weight: 800; letter-spacing: -0.3px">{{ pwdTitle }}</div>
+<div style="font-size: 14px; color: #5B6075; line-height: 1.5">{{ pwdBody }}</div>
+<sc-if value="{{ pwdStep1 }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 12px; background: #EEF0FF; border-radius: 14px; padding: 14px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"></rect><path d="M11 18h2"></path></svg>
+<div style="font-size: 13px"><div style="font-weight: 700">Check your phone</div><div style="color: #4B5068">Tap Approve in your authenticator app</div></div>
+</div>
+</sc-if>
+<sc-if value="{{ pwdNotDone }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ pwdNext }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #4F46E5; color: #FFFFFF; font-weight: 700; font-size: 14.5px">{{ pwdCta }}</button>
+</sc-if>
+<sc-if value="{{ pwdDone }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ goHome }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #16A34A; color: #FFFFFF; font-weight: 700; font-size: 14.5px">Lock and sign back in</button>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #5B6075; padding: 0 4px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6075" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>
+<span>ZeroWait never sees or stores your password.</span>
+</div>
+<a href="#" onClick="{{ goTickets }}" style="font-size: 13px; font-weight: 600; padding: 4px">Having trouble? Get help from IT</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ isApps }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 20px; font-weight: 800; padding: 4px">Get an app</div>
+<label style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-radius: 14px; padding: 0 14px; min-height: 48px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6075" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<span style="position: absolute; left: -9999px">Search apps</span>
+<input placeholder="Try &quot;PDF editor&quot; or &quot;Zoom&quot;" style="flex: 1; border: 0; outline: none; font-family: inherit; font-size: 14px; background: transparent; color: #1B1D29">
+</label>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 4px 16px">
+<sc-for list="{{ apps }}" as="app" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF0F6">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: {{ app.tint }}; color: {{ app.ink }}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0">{{ app.letter }}</span>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 700; font-size: 14px">{{ app.name }}</div>
+<div style="font-size: 12px; color: #5B6075">{{ app.note }}</div>
+</div>
+<button onClick="{{ app.act }}" style="min-width: 92px; min-height: 40px; border-radius: 10px; border: 0; background: {{ app.btnBg }}; color: {{ app.btnInk }}; font-weight: 700; font-size: 13px">{{ app.btn }}</button>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 12.5px; color: #5B6075; padding: 0 4px">Cannot find it? <a href="#" onClick="{{ goTickets }}" style="font-weight: 600">Ask IT to add an app</a></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isProt }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 4px">
+<div style="font-size: 20px; font-weight: 800">Device protection</div>
+<div style="font-size: 13px; color: #5B6075">Checked every hour. You are protected.</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 4px 16px">
+<sc-for list="{{ checks }}" as="c" hint-placeholder-count="10">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF0F6">
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 700; font-size: 14px">{{ c.name }}</div>
+<div style="font-size: 12px; color: #5B6075">{{ c.detail }}</div>
+</div>
+<span style="font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: {{ c.bg }}; color: {{ c.ink }}; white-space: nowrap">{{ c.state }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTickets }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 4px">
+<div style="font-size: 20px; font-weight: 800">Your requests</div>
+<div style="font-size: 13px; color: #5B6075">We already sent IT your device details, so nobody will ask twice.</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start">
+<div>
+<div style="font-size: 12px; font-weight: 700; color: #5B6075">INC0123456</div>
+<div style="font-weight: 700; font-size: 15px">Docking station not detected</div>
+</div>
+<span style="font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: #EEF0FF; color: #3730A3; white-space: nowrap">In progress</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 0">
+<sc-for list="{{ timeline }}" as="t" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px">
+<div style="display: flex; flex-direction: column; align-items: center; width: 14px">
+<span style="width: 12px; height: 12px; border-radius: 999px; background: {{ t.dot }}; margin-top: 3px"></span>
+<span style="flex: 1; width: 2px; background: #E4E6F0; min-height: 22px"></span>
+</div>
+<div style="padding-bottom: 10px">
+<div style="font-size: 13.5px; font-weight: {{ t.weight }}; color: {{ t.ink }}">{{ t.label }}</div>
+<div style="font-size: 12px; color: #5B6075">{{ t.when }}</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+<button style="min-height: 48px; border: 1.5px dashed #B9BEDA; border-radius: 14px; background: transparent; color: #4338CA; font-weight: 700; font-size: 14px">Ask IT something new</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isActivity }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 4px">
+<div style="font-size: 20px; font-weight: 800">What we did this week</div>
+<div style="font-size: 13px; color: #5B6075">Every fix is logged. Tap Undo if something is not right.</div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 4px 16px">
+<sc-for list="{{ activity }}" as="a" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF0F6; align-items: center">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #E7F6EE; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 700; font-size: 13.5px">{{ a.title }}</div>
+<div style="font-size: 12px; color: #5B6075">{{ a.when }}</div>
+</div>
+<sc-if value="{{ a.undo }}" hint-placeholder-val="{{ false }}"><button style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #D9DCEA; background: #FFFFFF; font-weight: 600; font-size: 12.5px; color: #1B1D29">Undo</button></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</div>
+
+<!-- Bottom nav -->
+<nav aria-label="Main" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E8EAF3; padding: 6px 8px 10px">
+<button onClick="{{ goHome }}" style="border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: {{ navHome }}; font-size: 11.5px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</button>
+<button onClick="{{ goProt }}" style="border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: {{ navProt }}; font-size: 11.5px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-4.5"></path></svg>Protection</button>
+<button onClick="{{ goTickets }}" style="border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: {{ navTickets }}; font-size: 11.5px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 0 0-4V5H3z"></path></svg>Requests</button>
+<button onClick="{{ goActivity }}" style="border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: {{ navActivity }}; font-size: 11.5px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Activity</button>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: 'home', fix: 'printer', pwd: 1, unlock: false, rated: false, scheduled: false, installed: {} };
+  }
+  renderVals() {
+    const s = this.state;
+    const go = (screen, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState(Object.assign({ screen: screen }, extra || {})); };
+    const on = '#4F46E5', off = '#6B7086';
+    const fixes = {
+      printer: { title: 'Your printer is back', sub: 'Fixed in 18 seconds. Your document is printing now.', steps: ['Found a stuck job in the print queue', 'Restarted the print service', 'Sent your document again'] },
+      disk: { title: 'You have 14.2 GB more space', sub: 'We only cleared temporary files. Your documents were not touched.', steps: ['Removed old temporary files (6.1 GB)', 'Cleared update downloads (5.4 GB)', 'Emptied browser caches (2.7 GB)'] }
+    };
+    const f = fixes[s.fix];
+    const pwdSteps = s.unlock ? {
+      1: { label: 'STEP 1 OF 3', title: 'Unlock your account', body: 'First, let us make sure it is really you. We sent a request to your phone.', cta: 'I approved it' },
+      2: { label: 'STEP 2 OF 3', title: 'Found the cause', body: 'An old password is still saved for the shared drive. That is what keeps locking you out. Remove it?', cta: 'Remove it and unlock' },
+      3: { label: 'ALL DONE', title: 'You are unlocked', body: 'Your account is unlocked and the old saved password is gone, so this should not happen again.', cta: '' }
+    } : {
+      1: { label: 'STEP 1 OF 3', title: 'Reset your password', body: 'First, let us make sure it is really you. We sent a request to your phone.', cta: 'I approved it' },
+      2: { label: 'STEP 2 OF 3', title: 'Choose a new password', body: 'You will type it on the secure company sign-in page, so it goes straight to your account and nowhere else.', cta: 'Open secure sign-in page' },
+      3: { label: 'ALL DONE', title: 'Password updated', body: 'Lock your laptop and sign in with the new password. We will update the saved copy on this laptop for you.', cta: '' }
+    };
+    const p = pwdSteps[s.pwd];
+    const appList = [
+      { id: 'acrobat', name: 'PDF Editor', note: 'Approved. Installs in about 2 min', letter: 'P', tint: '#FDE8E8', ink: '#B91C1C', kind: 'install' },
+      { id: 'zoom', name: 'Zoom', note: 'Approved. Installs in about 1 min', letter: 'Z', tint: '#E6F0FF', ink: '#1D4ED8', kind: 'install' },
+      { id: 'visio', name: 'Visio', note: 'Needs manager approval, usually same day', letter: 'V', tint: '#E8EEFF', ink: '#3730A3', kind: 'request' },
+      { id: 'figma', name: 'Figma', note: 'Approved. Installs in about 1 min', letter: 'F', tint: '#F3EAFE', ink: '#7E22CE', kind: 'install' }
+    ];
+    const apps = appList.map((a) => {
+      const done = s.installed[a.id];
+      const btn = done ? (a.kind === 'install' ? 'Installed' : 'Requested') : (a.kind === 'install' ? 'Install' : 'Request');
+      return Object.assign({}, a, {
+        btn: btn,
+        btnBg: done ? '#E7F6EE' : (a.kind === 'install' ? '#4F46E5' : '#EEF0FF'),
+        btnInk: done ? '#166534' : (a.kind === 'install' ? '#FFFFFF' : '#3730A3'),
+        act: () => this.setState({ installed: Object.assign({}, s.installed, { [a.id]: true }) })
+      });
+    });
+    const ok = { bg: '#E7F6EE', ink: '#166534', state: 'On' };
+    const checks = [
+      Object.assign({ name: 'Antivirus and anti-malware', detail: 'Signatures updated 2 hours ago' }, ok),
+      Object.assign({ name: 'Web protection', detail: 'Blocking harmful websites' }, ok),
+      Object.assign({ name: 'Data protection', detail: 'Policy synced today' }, ok),
+      Object.assign({ name: 'Threat detection', detail: 'Connected 5 min ago' }, ok),
+      Object.assign({ name: 'Firewall', detail: 'On for all networks' }, ok),
+      Object.assign({ name: 'Disk encryption', detail: 'Recovery key saved by IT' }, ok),
+      { name: 'Windows updates', detail: '1 security update installs tonight', bg: '#FEF3C7', ink: '#92400E', state: 'Tonight' },
+      Object.assign({ name: 'App updates', detail: 'Chrome, Office and Zoom up to date' }, ok, { state: 'Current' }),
+      Object.assign({ name: 'Wi-Fi certificate', detail: 'Valid until 12 Mar 2027. Renews by itself.' }, ok, { state: '81 days' }),
+      { name: 'VPN certificate', detail: 'Expires 9 Jan 2027. Renewal starts tonight.', bg: '#FEF3C7', ink: '#92400E', state: '19 days' }
+    ];
+    const timeline = [
+      { label: 'Request created with device details', when: 'Today, 9:12 AM', dot: '#16A34A', ink: '#1B1D29', weight: 600 },
+      { label: 'Assigned to Desktop Support', when: 'Today, 9:20 AM', dot: '#16A34A', ink: '#1B1D29', weight: 600 },
+      { label: 'Technician is working on it', when: 'Now', dot: '#4F46E5', ink: '#1B1D29', weight: 800 },
+      { label: 'Resolved', when: 'Expected today by 2 PM', dot: '#D9DCEA', ink: '#5B6075', weight: 500 }
+    ];
+    const activity = [
+      { title: 'Cleared a stuck print job', when: 'Mon, 10:41 AM', undo: false },
+      { title: 'Freed 9.8 GB of temporary files', when: 'Tue, 1:05 PM', undo: true },
+      { title: 'Restarted the VPN service', when: 'Thu, 8:52 AM', undo: false },
+      { title: 'Updated antivirus signatures', when: 'Daily, automatic', undo: false }
+    ];
+    return {
+      isHome: s.screen === 'home', isFix: s.screen === 'fix', isPwd: s.screen === 'pwd', isApps: s.screen === 'apps',
+      isProt: s.screen === 'prot', isTickets: s.screen === 'tickets', isActivity: s.screen === 'activity',
+      goHome: go('home'), goProt: go('prot'), goTickets: go('tickets'), goActivity: go('activity'), goApps: go('apps'),
+      goPrinter: go('fix', { fix: 'printer', rated: false }), goDisk: go('fix', { fix: 'disk', rated: false }),
+      goPwd: go('pwd', { pwd: 1, unlock: false }), goUnlock: go('pwd', { pwd: 1, unlock: true }),
+      pwdNext: () => this.setState({ pwd: Math.min(3, s.pwd + 1) }),
+      rate: () => this.setState({ rated: true }),
+      schedule: () => this.setState({ scheduled: true }),
+      notScheduled: !s.scheduled, scheduled: s.scheduled,
+      notRated: !s.rated, rated: s.rated,
+      fixTitle: f.title, fixSub: f.sub, fixSteps: f.steps.map((l) => ({ label: l })),
+      pwdStepLabel: p.label, pwdTitle: p.title, pwdBody: p.body, pwdCta: p.cta,
+      pwdStep1: s.pwd === 1, pwdNotDone: s.pwd < 3, pwdDone: s.pwd === 3,
+      bar2: s.pwd >= 2 ? '#4F46E5' : '#DDE0F0', bar3: s.pwd >= 3 ? '#4F46E5' : '#DDE0F0',
+      apps: apps, checks: checks, timeline: timeline, activity: activity,
+      navHome: (s.screen === 'home' || s.screen === 'fix' || s.screen === 'pwd' || s.screen === 'apps') ? on : off,
+      navProt: s.screen === 'prot' ? on : off, navTickets: s.screen === 'tickets' ? on : off, navActivity: s.screen === 'activity' ? on : off
+    };
+  }
+}
+</script>
+</body>
+</html>
