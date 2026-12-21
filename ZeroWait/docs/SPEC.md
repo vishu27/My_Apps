@@ -519,6 +519,38 @@ The home screen shows a **Live performance** card under the health ring. It has 
 
 The prototype uses a clearly labelled simulation for these values, because a web page cannot read the device’s real CPU or memory.
 
+### Password expiry and Wi-Fi network on the front panel
+
+Two small cards sit under the status card on Home.
+
+- **Password expires in:** a live countdown (“3 days 5 h”) with the expiry date. The card turns amber at 7 days or less, and one tap opens the password change flow.
+- **Connected to Wi-Fi:** the network name (SSID), signal strength in four bars, the band, and whether the VPN is on. One tap runs the Wi-Fi and VPN fix.
+
+Users see both without asking IT, so “my password expired” and “which network am I on?” calls go away.
+
+**How the agent reads password expiry.** The identity broker in the cloud works this out, not the device, so it is right even when the laptop is offline from the domain.
+
+| Directory | Source | Notes |
+| --- | --- | --- |
+| On-premises or hybrid Active Directory | The constructed attribute `msDS-UserPasswordExpiryTimeComputed` on the user object, read over LDAP by the identity broker’s directory connector | It already takes fine-grained password policies into account. A value of 0 or the maximum means “never expires”, and the card then shows **No expiry** in green. |
+| Entra ID (cloud-only) | Microsoft Graph `lastPasswordChangeDateTime` plus the domain’s `passwordValidityPeriodInDays` | Tenants with no expiry policy show **No expiry**. |
+| Other identity providers | The provider’s password-policy API through the same connector interface | Falls back to hiding the card if the provider cannot say. |
+
+The broker sends the agent only the expiry time, never anything about the password itself. The agent caches it and refreshes it every 6 hours and after each password change, and the countdown ticks locally.
+
+**How the agent reads the Wi-Fi network.**
+
+|  | Windows | macOS |
+| --- | --- | --- |
+| SSID, signal and band | Native Wifi API: `WlanQueryInterface` with `wlan_intf_opcode_current_connection` (SSID, `wlanSignalQuality`, PHY type) | CoreWLAN: `CWWiFiClient.shared().interface()` (`ssid()`, `rssiValue()`, `wlanChannel()`) |
+| Change events | `WlanRegisterNotification` for connect, disconnect and signal changes | CoreWLAN event delegate for SSID and link changes |
+| VPN state | The VPN client’s API or its network adapter state | `NEVPNManager` or the VPN client’s API |
+| Permission needed | From Windows 11 24H2, Wi-Fi details need location access for the app. Set **Let Windows apps access location** for ZeroWait through Intune. | From macOS 14, the SSID is hidden unless the app has Location Services permission. Grant it through an MDM privacy (PPPC) profile where your MDM supports it, or prompt once at first run. |
+
+If permission is missing, the card shows **Connected to Wi-Fi** with the signal bars but no network name, plus a one-line hint for IT. The SSID is shown only on the device and is never sent to the cloud except inside a ticket the user raises.
+
+The prototype simulates both values (a 3-day countdown and the network CORP-SECURE), because a web page cannot read the device’s password policy or Wi-Fi.
+
 ### Measuring that users love it
 
 Track weekly active users of the tray (target above 40% of the fleet opening it at least once a week), self-help completion rate, the post-fix rating (target 4.5 out of 5), and opt-out or quiet-mode rates by department. Run a 10-person usability test in the Phase 2 pilot and fix every issue that blocks a task before Phase 3.
