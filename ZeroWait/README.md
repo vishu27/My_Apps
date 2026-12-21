@@ -20,6 +20,7 @@ Open `prototype/index.html` in any browser by double-clicking it. Things to try:
 - **Search box on Home:** type a problem in plain words ("headset not working", "locked out") and get the matching fix. If no fix fits, Ask IT opens a request with your words already filled in.
 - **Outage banner:** a known problem shows at the top. "This affects me too" adds you to the existing incident instead of raising a new ticket. Searching for that problem offers the same.
 - **More ways we can help:** five more one-tap fixes (Wi-Fi and VPN, Outlook and Teams, OneDrive and shared drives, meeting audio and video, browser). This list also has authenticator reset for a new or lost phone, access requests for a shared mailbox, folder or group with manager approval, and equipment requests.
+- **Live performance (Home):** real-time CPU and RAM bars with a one-minute history, a Normal, Busy or Very busy label, and the app using the most. The prototype simulates the values, because a web page cannot read the device's real CPU or memory. The spec says how the agent reads them on Windows and macOS.
 - **Home:** the device health ring, the weekly "fixed for you" banner, and one-tap tiles
 - **Reset password / Unlock account:** three-step guided flows. ZeroWait never sees the password.
 - **Fix printer / Free up space:** what the user sees after a silent fix, plus a one-tap rating
@@ -49,4 +50,4 @@ Brand colour: indigo `#4F46E5`. Font: Plus Jakarta Sans.
 
 ## Tests
 
-`tests/harness.js` holds 182 functional checks that run inside the page. To run them in Chromium with Playwright installed: `node tests/run_chromium.js`. The same harness was also run in Firefox and WebKit through Selenium.
+`tests/harness.js` holds 192 functional checks that run inside the page. To run them in Chromium with Playwright installed: `node tests/run_chromium.js`. The same harness was also run in Firefox and WebKit through Selenium.

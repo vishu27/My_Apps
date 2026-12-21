@@ -43,6 +43,17 @@
   @keyframes draw { from { stroke-dashoffset: 239; } to { stroke-dashoffset: 0; } }
   .animate .pop { animation: pop .4s ease-out; }
   @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
+  .perf { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .perf-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; display: inline-block; margin-right: 6px; animation: blink 2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .meter-row { display: grid; grid-template-columns: 44px 1fr 92px; gap: 10px; align-items: center; }
+  .meter-row b { font-size: 13px; }
+  .meter-val { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .meter-track { height: 10px; border-radius: 999px; background: #EEF0F6; overflow: hidden; position: relative; }
+  .meter-fill { height: 100%; border-radius: 999px; transition: width .6s ease, background-color .6s ease; }
+  .spark { display: block; width: 100%; height: 26px; margin-top: 4px; }
+  @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } .meter-fill { transition: none; } }
   .banner { background: var(--brand); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; width: 100%; }
   .banner b { font-size: 14.5px; display: block; }
   .banner small { font-size: 12.5px; color: #E0E7FF; }
@@ -297,6 +308,53 @@
     nextTicket: 123457
   };
   const timers = [];
+
+  // ---------- live CPU and RAM ----------
+  // A browser page cannot read real CPU or memory, so this preview simulates them.
+  // The real agent reads them on the device (see the spec) and streams them to this panel.
+  const RAM_TOTAL = 16;
+  const perf = { cpu: [], ram: [], top: 'Microsoft Teams' };
+  const TOP_APPS = ['Microsoft Teams', 'Google Chrome', 'Outlook', 'Excel', 'Zoom'];
+  (function seed() { let c = 22, r = 9.4; for (let i = 0; i < 30; i++) { c = nextCpu(c); r = nextRam(r); perf.cpu.push(c); perf.ram.push(r); } })();
+  function nextCpu(c) { const spike = Math.random() < 0.08 ? 35 : 0; return Math.round(Math.min(98, Math.max(4, c * 0.7 + 20 * 0.3 + (Math.random() - 0.5) * 16 + spike))); }
+  function nextRam(r) { return Math.round(Math.min(RAM_TOTAL * 0.95, Math.max(6, r + (Math.random() - 0.5) * 0.5)) * 10) / 10; }
+  const level = (pct) => (pct >= 90 ? ['#DC2626', 'Very busy'] : pct >= 70 ? ['#D97706', 'Busy'] : ['#16A34A', 'Normal']);
+  const sparkPoints = (list, max) => list.map((v, i) => `${(i / (list.length - 1)) * 100},${26 - (v / max) * 24}`).join(' ');
+  function perfBlock() {
+    const cpu = perf.cpu[perf.cpu.length - 1], ram = perf.ram[perf.ram.length - 1];
+    const ramPct = Math.round((ram / RAM_TOTAL) * 100);
+    const row = (id, label, pct, text, list, max) => `<div>
+        <div class="meter-row"><b>${label}</b>
+          <div class="meter-track" role="meter" id="${id}-meter" aria-label="${label} use" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${text}"><div class="meter-fill" id="${id}-fill" style="width:${pct}%;background:${level(pct)[0]}"></div></div>
+          <span class="meter-val" id="${id}-val">${text}</span></div>
+        <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline id="${id}-spark" fill="none" stroke="${level(pct)[0]}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${sparkPoints(list, max)}"/></svg>
+      </div>`;
+    return `<section class="card perf" id="perf" aria-label="Live performance">
+      <div class="perf-head"><span style="font-size:14px;font-weight:800"><span class="live-dot" aria-hidden="true"></span>Live performance</span><span class="pill ${Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok'}" id="perf-status">${level(Math.max(cpu, ramPct))[1]}</span></div>
+      ${row('cpu', 'CPU', cpu, cpu + '%', perf.cpu, 100)}
+      ${row('ram', 'RAM', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL)}
+      <div class="sub" style="font-size:12px" id="perf-top">Using the most right now: ${perf.top}</div>
+      <div class="sub" style="font-size:11px;color:#7A7F96">Simulated in this preview. Updates every 2 seconds.</div>
+    </section>`;
+  }
+  function tickPerf() {
+    perf.cpu = perf.cpu.slice(1).concat(nextCpu(perf.cpu[perf.cpu.length - 1]));
+    perf.ram = perf.ram.slice(1).concat(nextRam(perf.ram[perf.ram.length - 1]));
+    if (Math.random() < 0.15) perf.top = TOP_APPS[Math.floor(Math.random() * TOP_APPS.length)];
+    const box = document.getElementById('perf');
+    if (!box || document.hidden) return;
+    const cpu = perf.cpu[perf.cpu.length - 1], ram = perf.ram[perf.ram.length - 1], ramPct = Math.round((ram / RAM_TOTAL) * 100);
+    [['cpu', cpu, cpu + '%', perf.cpu, 100], ['ram', ramPct, ram.toFixed(1) + ' of ' + RAM_TOTAL + ' GB', perf.ram, RAM_TOTAL]].forEach(([id, pct, text, list, max]) => {
+      const colour = level(pct)[0];
+      const fill = document.getElementById(id + '-fill'); fill.style.width = pct + '%'; fill.style.background = colour;
+      const m = document.getElementById(id + '-meter'); m.setAttribute('aria-valuenow', pct); m.setAttribute('aria-valuetext', text);
+      document.getElementById(id + '-val').textContent = text;
+      const sp = document.getElementById(id + '-spark'); sp.setAttribute('points', sparkPoints(list, max)); sp.setAttribute('stroke', colour);
+    });
+    const st = document.getElementById('perf-status'); st.textContent = level(Math.max(cpu, ramPct))[1]; st.className = 'pill ' + (Math.max(cpu, ramPct) >= 70 ? 'warn' : 'ok');
+    document.getElementById('perf-top').textContent = 'Using the most right now: ' + perf.top;
+  }
+  setInterval(tickPerf, 2000);
   const announce = (msg) => { document.getElementById('live').textContent = msg; };
   const set = (patch, opts) => { Object.assign(state, patch); render(opts); };
 
@@ -412,6 +470,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span>${state.restartAt ? '<span class="pill ok">Restart planned</span>' : '<span class="pill warn">1 update</span>'}</div>
         </div>
       </div>
+      ${perfBlock()}
       <button class="banner" data-go="activity"><div><b>3 things fixed for you this week</b><small>About 26 minutes of waiting saved</small></div><span>See what we did</span></button>
       <div class="label">What do you need?</div>
       <div class="tiles">

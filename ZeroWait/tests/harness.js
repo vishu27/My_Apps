@@ -220,6 +220,24 @@ window.__phases = (function () {
       await click('nav [data-go="tickets"]'); check(txt('#content').includes('Replacement battery'), 'request created');
       await click('nav [data-go="prot"]'); check(!$('#content [data-act="battery-request"]'), 'no second order button');
     }],
+    ['Live CPU and RAM', async (check) => {
+      check(visible('#perf') && txt('#perf').includes('Live performance'), 'panel on Home');
+      const cpu = () => Number($('#cpu-meter').getAttribute('aria-valuenow'));
+      const ram = () => Number($('#ram-meter').getAttribute('aria-valuenow'));
+      check(cpu() >= 0 && cpu() <= 100 && ram() >= 0 && ram() <= 100, 'values in range');
+      check(/^\d+%$/.test(txt('#cpu-val')) && /of 16 GB$/.test(txt('#ram-val')), 'readable values');
+      check($('#cpu-spark').getAttribute('points').split(' ').length === 30, '30-point history');
+      check(txt('#perf').includes('Simulated in this preview'), 'labelled as simulated');
+      check(['Normal', 'Busy', 'Very busy'].includes(txt('#perf-status')), 'status label');
+      await fill('#help-search', 'wif');
+      const before = $('#cpu-spark').getAttribute('points') + txt('#ram-val');
+      await wait(2300);
+      check($('#cpu-spark').getAttribute('points') + txt('#ram-val') !== before, 'updates every 2 seconds');
+      check(document.activeElement.id === 'help-search' && $('#help-search').value === 'wif', 'typing not interrupted');
+      check($('#cpu-fill').style.width === cpu() + '%', 'bar matches value');
+      await click('nav [data-go="prot"]'); await wait(2100); await home();
+      check(visible('#perf') && $('#cpu-spark').getAttribute('points').split(' ').length === 30, 'still live after switching tabs');
+    }],
     ['Keyboard and screen reader', async (check) => {
       await click('[data-go="apps"]'); check(document.activeElement && document.activeElement.tagName === 'H1', 'focus moves to new screen heading');
       check($$('[aria-live="polite"]').length === 1, 'live region');

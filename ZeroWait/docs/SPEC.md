@@ -501,6 +501,24 @@ ZeroWait should feel like a friendly assistant that quietly looks after the lapt
 - **Tips that fit the moment:** one short tip at most per week, linked to something the user just did (for example how to free space with OneDrive Files On-Demand).
 - **Feedback in one tap:** a thumbs up or down after each fix, feeding the satisfaction metric.
 
+### Live CPU and RAM on the front panel
+
+The home screen shows a **Live performance** card under the health ring. It has a CPU bar and a RAM bar (“10.1 of 16 GB”), a 60-second sparkline for each, a status label (Normal, Busy or Very busy) and the app using the most right now. Users can see at a glance why the laptop feels slow, and “my laptop is slow” tickets arrive with evidence.
+
+**How the agent reads the values.** The agent samples once a second only while the panel is open. When the panel is closed, it falls back to the 60-second health sample it already takes for the Laptop slow rule. It sends values to the tray UI over the local IPC channel only, and never as a raw stream to the cloud.
+
+|  | Windows | macOS |
+| --- | --- | --- |
+| CPU % | `GetSystemTimes` deltas (idle against kernel plus user time) between samples, or the PDH counter `\Processor Information(_Total)\% Processor Utility` | `host_statistics(HOST_CPU_LOAD_INFO)` tick deltas across user, system, idle and nice |
+| RAM used | `GlobalMemoryStatusEx` (`ullTotalPhys` minus `ullAvailPhys`) | `host_statistics64(HOST_VM_INFO64)`: active, wired and compressed pages times the page size, against `hw.memsize` from `sysctl` |
+| Top app | `NtQuerySystemInformation` or the PDH `\Process(*)\% Processor Time` counter, grouped by app and divided by the core count | `proc_pid_rusage` CPU time deltas for each process, grouped by app bundle |
+
+**Thresholds and colour.** Green is below 70%, amber is 70 to 89%, and red is 90% or more. The label follows the higher of the two values. The bar is never the only signal, because the number and the status label are always shown. Red only becomes a prompt (“Teams is using a lot of memory. Restart it?”) after 5 minutes above 90%, which hands over to the Laptop slow remediation rule.
+
+**Cost and privacy.** Sampling must stay under 0.5% CPU, and it pauses when the panel is hidden or the device is on battery saver. Only the app name of the top process is shown, never window titles or file names. Per-second values stay on the device. The cloud receives only the 5-minute aggregates already used by the health score.
+
+The prototype uses a clearly labelled simulation for these values, because a web page cannot read the device’s real CPU or memory.
+
 ### Measuring that users love it
 
 Track weekly active users of the tray (target above 40% of the fleet opening it at least once a week), self-help completion rate, the post-fix rating (target 4.5 out of 5), and opt-out or quiet-mode rates by department. Run a 10-person usability test in the Phase 2 pilot and fix every issue that blocks a task before Phase 3.
