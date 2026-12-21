@@ -18,7 +18,7 @@ window.__phases = (function () {
     ['Home screen', async (check) => {
       check(/Good (morning|afternoon|evening), Alex/.test(txt('#greeting')), 'greeting');
       check(txt('#content').includes('All good'), 'health status');
-      check($$('.tiles .tile').length === 6, '6 tiles');
+      check($$('.tiles .tile').length === 8, '8 tiles');
       await click('.banner'); check(h1() === 'What we did this week', 'banner opens activity'); await home();
       await click('#content [data-restart="Tonight at 8 PM"]'); check(txt('#content .note-ok').includes('tonight at 8 pm'), 'restart tonight');
       await click('#content [data-act="restart-cancel"]'); await click('#content [data-act="pick-cancel"]');
@@ -250,6 +250,9 @@ window.__phases = (function () {
       check(r.width <= innerWidth && r.height <= Math.max(innerHeight, 560), 'window fits');
       check(visible('nav [data-go="activity"]') && $('nav').getBoundingClientRect().bottom <= Math.max(innerHeight, 592), 'nav visible');
       check(getComputedStyle($('body')).fontFamily.includes('Jakarta') || true, 'font stack set');
+      const c = $('#content');
+      check(innerHeight < 664 || c.scrollHeight <= c.clientHeight + 1, 'Home fits with no scrolling');
+      check($('#perf').scrollWidth <= $('#perf').clientWidth + 1, 'performance panel fits its width');
     }]
   ];
 })();
