@@ -58,6 +58,21 @@ ZeroWait has three layers: an on-device agent that detects and fixes, a cloud co
 
 ![Architecture: device, ZeroWait cloud and existing tools](images/architecture.png)
 
+On the device\
+ZeroWait cloud\
+Your existing tools\
+zw-tray · User session, no rights\
+zw-agent · SYSTEM or root service\
+Remediation packs · Signed, one per issue\
+Self-help portal · Reset, unlock, app requests\
+Control plane API · Policy, packs, audit intake\
+Admin console · Rings, approvals, search\
+Identity broker · Holds no passwords\
+Connector hub · Canonical ticket, adapters\
+Metrics store · Baseline and dashboards\
+Identity provider · Entra ID, Okta, AD\
+ITSM tool · ServiceNow, JSM, more
+
 The device talks only to the ZeroWait cloud over mutual TLS; vendor-specific code lives only in the connector hub’s adapters and the identity broker. MDM deploys the agent and its permissions, and audit events also stream to your SIEM.
 
 | Component | Runs where | Responsibility |
@@ -81,6 +96,19 @@ Suggested stack: the agent in Go (one codebase, native service on both OSes, sma
 The agent is a single privileged service plus an unprivileged user helper; every issue is handled by the same detect, decide, act, verify, record loop, so a new issue type is a new pack, not new agent code.
 
 ![Resolution flow: self-heal, self-help, ticket](images/resolution-flow.png)
+
+Issue detected\
+Auto-fix ladder\
+Probe clears?\
+Resolved and logged\
+Guided self-help\
+Pre-filled ticket\
+yes\
+no, user step offered\
+password, unlock, app request\
+out of scope\
+fixed\
+fails or declined
 
 Credential issues and app requests go straight to guided self-help; when a pack has no user step, a failed auto-fix goes straight to a pre-filled ticket.
 
@@ -229,6 +257,55 @@ Each issue has a probe, an action ladder that runs least invasive first, guardra
 - **Ladder:** (1) start the service; (2) if it stops again within 15 minutes, restart its dependencies then the service; (3) reset the service’s start type and recovery options to the policy baseline; (4) repair or reinstall the owning package from the catalog.
 - **Guardrails:** only services on the watch list are touched; restart attempts are capped at 3 per hour with backoff to avoid restart loops.
 - **Escalate:** service still fails after step 4, with its last 50 log events attached.
+
+## Extended catalog: nine more issue types and two deflection features
+
+Nine more common ticket types follow the same detect, fix, verify and escalate pattern as the original twelve, and two deflection features stop duplicate and avoidable tickets before they are raised. Add them as remediation packs in Phase 5, starting with the outage banner and Wi-Fi and VPN connectivity, then Outlook and Teams, because those usually remove the most tickets.
+
+| # | Issue | Tier | Trigger | What “resolved” means |
+| --- | --- | --- | --- | --- |
+| 13 | Wi-Fi and VPN connectivity | Self-healing | Network change events, failed DNS or gateway probes, VPN tunnel down while off the corporate network | Connected, DNS resolves internal names, VPN tunnel up |
+| 14 | Outlook and Teams problems | Self-healing | Repeated app faults, sync errors, mailbox stuck in “Disconnected” or “Updating” | App opens, mail and chat sync for 30 minutes |
+| 15 | OneDrive and mapped drives | Self-healing | Sync client errors or conflicts, a policy drive letter missing | Sync healthy, no unresolved conflicts, all policy drives mapped |
+| 16 | Audio, webcam and display | Self-healing | Device missing or in error, default device changed, user reports before a meeting | Devices present, working and set as default |
+| 17 | Browser problems | Self-healing | Repeated crashes, certificate errors on corporate sites, user report | Browser opens corporate sites without errors |
+| 18 | Early warnings: disk, battery, licences | Prevent before failure | SMART warnings, battery health below 80%, licence or activation expiry within 30 days | Replacement or renewal arranged before failure |
+| 19 | MFA or authenticator reset | Guided self-help | User request, or a sign-in failing on MFA | New authenticator registered, old one removed |
+| 20 | Access requests (shared mailbox, folder, group) | Self-service | User request | Access granted after manager or owner approval |
+| 21 | Peripheral requests (mouse, headset, keyboard, dock) | Self-service | User request, or a battery or hardware early warning | Request approved and fulfilled |
+
+### Remediation rules for the extended catalog
+
+**13. Wi-Fi and VPN connectivity.** Ladder: (1) run diagnostics (adapter state, IP, gateway, DNS, captive portal, VPN tunnel) and show the user a plain result; (2) flush the DNS cache and renew the IP lease; (3) toggle the adapter and rejoin the managed Wi-Fi profile; (4) restart the VPN client service and reconnect; (5) renew an expired Wi-Fi or VPN certificate (see Wi-Fi and VPN credential expiry). Guardrails: never change network settings outside the managed profiles; never join an unmanaged network. Escalate when the gateway is unreachable for several users on the same site, which points to an outage, not a device fault.
+
+**14. Outlook and Teams problems.** Ladder: (1) restart the app at a moment the user chooses; (2) clear the Teams cache and the Outlook offline address book and temporary files; (3) reset add-ins to the approved set; (4) rebuild the Outlook profile or OST file after asking, keeping a backup of the old one for 14 days; (5) run Office quick repair. Guardrails: never delete mail data that only exists locally (such as PST files); profile rebuilds always ask first. Escalate when mailbox-side errors come back from the service, with the error codes attached.
+
+**15. OneDrive and mapped drives.** Ladder: (1) restart the sync client; (2) resolve conflicts by keeping both copies with clear names, never by deleting; (3) reset the sync client if it stays stuck; (4) remap missing policy drives using the user’s credentials and the drive map in policy. Guardrails: no file is ever deleted; Known Folder Move settings are never changed. Escalate when quota is full or the file server is unreachable.
+
+**16. Audio, webcam and display.** Ladder: (1) restart the audio service (Windows) or Core Audio (macOS); (2) set the corporate headset or dock as the default device; (3) re-enable a device that is disabled or stuck in error; (4) roll back a driver updated in the last 7 days from the approved catalog; (5) reset display layout and resolution for a newly docked monitor. A “Test my meeting setup” button lets the user run these checks 5 minutes before a call. Escalate hardware faults.
+
+**17. Browser problems.** Ladder: (1) clear the cache and cookies for the failing site only, after asking; (2) reset browser extensions to the approved set; (3) re-import the corporate root certificates and re-apply the managed browser policy; (4) repair or reinstall the browser from the catalog. Guardrails: never clear saved passwords or browsing history; never add certificate exceptions.
+
+**18. Early warnings.** Disk: SMART or NVMe health warnings, reallocated sectors, or wear above 90% raise a hardware replacement request with the evidence attached and nudge the user to back up. Battery: health below 80% (warn) or 60% (replace), or high cycle count, raises a battery replacement request. Licences and activations: Windows and Office activation state, and named-user software licences from the software catalog, warn the user and the licence owner 30, 14 and 7 days before expiry and renew automatically where the licensing system allows it.
+
+**19. MFA or authenticator reset.** The flow follows password reset rules. The user verifies with a method that still works (a second registered method, a temporary access pass issued by the identity broker after manager confirmation, or a service desk callback), registers the new authenticator on the identity provider’s own page, and the old method is removed. Privileged accounts are excluded and always go to the service desk. Every reset is logged and sent to the SIEM.
+
+**20. Access requests.** The user picks a shared mailbox, folder or group from a searchable list of requestable resources (published from the directory with their owners), gives a reason, and submits. The connector hub creates a request item in the ITSM tool routed to the resource owner or the user’s manager. On approval, access is granted through the identity provider or group management, and the app confirms when it works. Sensitive resources can require two approvals. Access is never granted locally on the device.
+
+**21. Peripheral requests.** The user picks from the approved hardware catalog (mouse, keyboard, headset, webcam, dock, monitor, replacement charger or battery), confirms the delivery location, and submits. Items under a cost threshold are auto-approved; others go to the manager. Early warnings in issue 18 pre-fill a request for the failing part.
+
+### Deflection features
+
+**Outage banner.** The connector hub reads active major incidents and known outages from the ITSM tool (a new optional connector method, listActiveIncidents, backed by the major incident or service status table) and from vendor status feeds configured by admins. The app shows a banner at the top of the home screen to users whose site, department or services are affected: “Email is slow for everyone right now. IT is on it. Next update by 2:30 PM.” A “This affects me too” button adds the user to the incident as an affected user instead of creating a new ticket. The banner clears when the incident is resolved. Banners are scoped so unaffected users never see them.
+
+**Smart search.** A search box at the top of the home screen accepts plain language (“my headset isn’t working”, “can’t open Outlook”). The app matches the text against the issue catalog, the software and hardware catalogs and approved knowledge articles, and shows the matching one-click fix or request first. If the problem matches an active outage, it shows the outage instead. Matching runs on the device against a synced index, so search text is not sent to the cloud unless the user goes on to create a ticket. A ticket is offered only after the suggestions, and the text the user typed pre-fills it.
+
+### Metrics for the extended catalog
+
+- **Outage deflection:** “This affects me too” clicks versus new tickets raised during each major incident.
+- **Search deflection:** searches that end in a fix or request without a ticket, divided by all searches (target above 50%).
+- **Prevented failures:** disks and batteries replaced before failure, and licences renewed before expiry.
+- **Approval time:** median time from access or peripheral request to fulfilment.
 
 ## Security tool and patch compliance
 
@@ -472,6 +549,8 @@ interface TicketConnector {
   updateTicket(ref: TicketRef, patch: TicketPatch): Promise<void>; // add work notes, attach diagnostics, resolve
   getStatus(ref: TicketRef): Promise<CanonicalStatus>;        // new | in_progress | waiting_user | resolved | closed | cancelled
   handleWebhook(req: InboundEvent): Promise<StatusChange[]>;  // optional push sync
+  listActiveIncidents?(): Promise<ActiveIncident[]>;           // optional: outages for the outage banner
+  addAffectedUser?(incident: TicketRef, upn: string): Promise<void>; // optional: "This affects me too"
 }
 ```
 
