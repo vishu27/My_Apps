@@ -22,9 +22,10 @@ Open `prototype/index.html` in any browser by double-clicking it. Things to try:
 - **Fix printer / Free up space:** what the user sees after a silent fix, plus a one-tap rating
 - **Get an app:** a self-service catalog that installs apps or requests approval
 - **Protection tab:** antivirus, web filter, DLP, EDR, firewall, encryption, OS and app patches, and Wi-Fi and VPN certificate expiry
-- **Requests tab:** a live ticket timeline, so users stop calling to ask for updates
+- **Requests tab / Talk to IT:** a live ticket timeline, plus a short form that raises a new request with device details already attached
 - **Activity tab:** every automatic fix, with Undo
-- **Right-hand panel:** example notifications and the Friday weekly summary
+- **Settings (gear icon):** quiet hours, staying quiet in meetings, and the Friday summary
+- **Right-hand panel:** example notifications and the Friday weekly summary. Their buttons work and stay in sync with the app.
 
 ## The 12 ticket types it covers
 

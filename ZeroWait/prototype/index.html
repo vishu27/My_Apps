@@ -15,11 +15,13 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); background: #E3E6F2; }
-  button { font-family: inherit; cursor: pointer; }
+  button, input, select, textarea { font-family: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #A5B4FC; outline-offset: 2px; }
   a { color: #4338CA; text-decoration: none; font-weight: 600; }
   a:hover { color: #312E81; }
   .stage { min-height: 100vh; display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start; padding: 32px 16px; }
-  .window { width: 440px; max-width: 100%; height: 800px; background: var(--ground); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(30,32,60,.18); }
+  .window { width: 440px; max-width: 100%; height: min(800px, calc(100vh - 32px)); min-height: 560px; background: var(--ground); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(30,32,60,.18); }
   .header { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px; }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand b { font-weight: 800; font-size: 17px; display: block; }
@@ -27,16 +29,19 @@
   .icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 0; background: #fff; display: flex; align-items: center; justify-content: center; }
   .content { flex: 1; overflow-y: auto; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
   .card { background: #fff; border-radius: 16px; padding: 14px 16px; }
-  .h1 { font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
+  .h1 { font-size: 20px; font-weight: 800; letter-spacing: -.3px; margin: 0; }
+  .h1:focus { outline: none; }
   .sub { font-size: 13px; color: var(--muted); }
   .pill { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
   .pill.ok { color: var(--ok-ink); background: var(--ok-soft); }
   .pill.warn { color: var(--warn-ink); background: var(--warn-soft); }
   .pill.brand { color: var(--brand-ink); background: var(--brand-soft); }
+  .note-ok { font-size: 13px; font-weight: 600; color: var(--ok-ink); background: var(--ok-soft); border-radius: 10px; padding: 10px 12px; }
   .health { display: flex; gap: 18px; align-items: center; border-radius: 18px; padding: 18px; }
-  .ring { animation: draw 1.2s ease-out; }
+  /* Animations play only when a screen opens, not on every re-render. */
+  .animate .ring { animation: draw 1.2s ease-out; }
   @keyframes draw { from { stroke-dashoffset: 239; } to { stroke-dashoffset: 0; } }
-  .pop { animation: pop .4s ease-out; }
+  .animate .pop { animation: pop .4s ease-out; }
   @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
   .banner { background: var(--brand); color: #fff; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; text-align: left; width: 100%; }
   .banner b { font-size: 14.5px; display: block; }
@@ -51,6 +56,8 @@
   .btn.primary { background: var(--brand); color: #fff; }
   .btn.secondary { background: #fff; color: var(--ink); border: 1.5px solid #D9DCEA; font-weight: 600; }
   .btn.success { background: var(--ok); color: #fff; }
+  .btn.soft { background: var(--brand-soft); color: var(--brand-ink); }
+  .btn:disabled { opacity: .7; cursor: default; }
   .row { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
   .row .grow { flex: 1; min-width: 0; }
@@ -61,11 +68,17 @@
   .bars span { flex: 1; height: 6px; border-radius: 3px; background: #DDE0F0; }
   .bars span.on { background: var(--brand); }
   .search { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 0 14px; min-height: 48px; }
-  .search input { flex: 1; border: 0; outline: none; font: inherit; font-size: 14px; background: transparent; }
-  .sr { position: absolute; left: -9999px; }
+  .search input { flex: 1; border: 0; outline: none; font-size: 14px; background: transparent; color: var(--ink); }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .field select, .field textarea { border: 1.5px solid #D9DCEA; border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--ink); background: #fff; }
+  .field textarea { min-height: 96px; resize: vertical; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .toggle:last-child { border-bottom: 0; }
+  .toggle input { width: 22px; height: 22px; accent-color: var(--brand); flex-shrink: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border-top: 1px solid #E8EAF3; padding: 6px 8px 10px; }
   .nav button { border: 0; background: transparent; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6B7086; font-size: 11.5px; font-weight: 700; }
-  .nav button.active { color: var(--brand); }
+  .nav button[aria-current="page"] { color: var(--brand); }
   .timeline-item { display: flex; gap: 12px; }
   .timeline-item .rail { display: flex; flex-direction: column; align-items: center; width: 14px; }
   .timeline-item .dot { width: 12px; height: 12px; border-radius: 999px; margin-top: 3px; }
@@ -76,14 +89,16 @@
   .toast .ic { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .toast b { font-size: 14px; }
   .toast p { font-size: 13px; color: #4B5068; margin: 2px 0 0; }
-  .toast .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .toast .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .toast .btn { min-height: 36px; font-size: 12.5px; border-radius: 10px; }
   .weekly { background: var(--brand); border-radius: 18px; padding: 18px; color: #fff; display: flex; flex-direction: column; gap: 12px; }
   .weekly .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .weekly .stats div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 10px; }
   .weekly .stats b { font-size: 22px; font-weight: 800; display: block; }
   .weekly .stats small { font-size: 12px; color: #E0E7FF; }
-  @media (prefers-reduced-motion: reduce) { .ring, .pop { animation: none; } .tile { transition: none; } }
+  .stars { display: flex; gap: 2px; }
+  .stars button { width: 36px; height: 36px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
+  @media (prefers-reduced-motion: reduce) { .animate .ring, .animate .pop { animation: none; } .tile { transition: none; } }
 </style>
 </head>
 <body>
@@ -92,11 +107,12 @@
     <div class="header">
       <div class="brand">
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#4F46E5"/><path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div><b>ZeroWait</b><small>Good morning, Alex</small></div>
+        <div><b>ZeroWait</b><small id="greeting">Hello, Alex</small></div>
       </div>
-      <button class="icon-btn" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6075" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+      <button class="icon-btn" aria-label="Settings" data-go="settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6075" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </div>
     <div class="content" id="content"></div>
+    <div class="sr" aria-live="polite" id="live"></div>
     <nav class="nav" aria-label="Main" id="nav">
       <button data-go="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
       <button data-go="prot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/></svg>Protection</button>
@@ -105,26 +121,13 @@
     </nav>
   </main>
 
-  <aside class="notes" aria-label="Example notifications">
-    <h2>AFTER A SILENT FIX</h2>
-    <div class="toast"><span class="ic" style="background:#E7F6EE">${'__CHECK__'}</span><div style="flex:1"><b>Your printer is working again</b><p>A job got stuck. We cleared it and your document is printing.</p></div></div>
-    <div class="toast"><span class="ic" style="background:#E7F6EE">${'__DISK__'}</span><div style="flex:1"><b>We freed 9.8 GB for you</b><p>Only temporary files. Your documents were not touched.</p><div class="actions"><button class="btn secondary">Undo</button><button class="btn" style="background:#EEF0FF;color:#3730A3">Show details</button></div></div></div>
-    <div class="toast"><span class="ic" style="background:#E7F6EE">${'__VPN__'}</span><div style="flex:1"><b>Your VPN access was renewed</b><p>Your VPN certificate was due to expire in 19 days. It now runs until January 2028.</p></div></div>
-    <h2>WHEN WE NEED YOU</h2>
-    <div class="toast"><span class="ic" style="background:#FEF3C7">${'__RESTART__'}</span><div style="flex:1"><b>Restart tonight to finish an update?</b><p>It keeps your laptop safe and takes about 4 minutes.</p><div class="actions"><button class="btn primary">Tonight at 8 PM</button><button class="btn secondary">Later</button></div></div></div>
-    <div class="toast"><span class="ic" style="background:#EEF0FF">${'__KEY__'}</span><div style="flex:1"><b>Your password expires in 3 days</b><p>Change it now in under a minute and skip the Monday lockout.</p><div class="actions"><button class="btn primary" data-go="pwd">Change now</button><button class="btn secondary">Remind me tomorrow</button></div></div></div>
-    <h2>EVERY FRIDAY</h2>
-    <div class="weekly">
-      <b style="font-size:17px;font-weight:800">Your laptop this week</b>
-      <div class="stats"><div><b>3</b><small>issues fixed</small></div><div><b>26 min</b><small>waiting saved</small></div><div><b>2</b><small>updates done</small></div></div>
-      <span style="font-size:13px;color:#E0E7FF">How was your week with ZeroWait? Tap to rate in the real app.</span>
-    </div>
-  </aside>
+  <aside class="notes" aria-label="Example notifications" id="notes"></aside>
 </div>
 
 <script>
 (function () {
-  // ---------- icons ----------
+  // ---------- helpers ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const svg = (paths, stroke, size, width) =>
     `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${width || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const I = {
@@ -137,25 +140,19 @@
     chat: (c) => svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', c),
     restart: (c) => svg('<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/>', c, 18),
     phone: (c) => svg('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>', c, 28),
-    shield: (c) => svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', c, 16),
+    shield: (c, s) => svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', c, s || 16),
+    shieldOk: (c) => svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/>', c, 18, 2.5),
     search: (c) => svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', c, 18),
     up: (c) => svg('<path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/>', c),
-    down: (c) => svg('<path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/>', c)
+    down: (c) => svg('<path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/>', c),
+    star: (filled) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="${filled ? '#FCD34D' : 'none'}" stroke="#FCD34D" stroke-width="2" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.6L12 17.1l-5.9 3.3 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>`
   };
 
-  // Fill icons in the static notifications panel.
-  const notes = document.querySelector('.notes');
-  notes.innerHTML = notes.innerHTML
-    .replace("${'__CHECK__'}", I.check('#15803D', 18, 3))
-    .replace("${'__DISK__'}", I.disk('#15803D'))
-    .replace("${'__RESTART__'}", I.restart('#B45309'))
-    .replace("${'__KEY__'}", I.key('#4F46E5'))
-    .replace("${'__VPN__'}", I.shield('#15803D'));
+  // Greeting follows the time of day.
+  const h = new Date().getHours();
+  document.getElementById('greeting').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', Alex';
 
-  // ---------- state ----------
-  const state = { screen: 'home', fix: 'printer', pwd: 1, unlock: false, rated: false, scheduled: false, installed: {} };
-  const set = (patch) => { Object.assign(state, patch); render(); };
-
+  // ---------- data ----------
   const FIXES = {
     printer: { title: 'Your printer is back', sub: 'Fixed in 18 seconds. Your document is printing now.',
       steps: ['Found a stuck job in the print queue', 'Restarted the print service', 'Sent your document again'] },
@@ -166,19 +163,19 @@
     reset: {
       1: ['STEP 1 OF 3', 'Reset your password', 'First, let us make sure it is really you. We sent a request to your phone.', 'I approved it'],
       2: ['STEP 2 OF 3', 'Choose a new password', 'You will type it on the secure company sign-in page, so it goes straight to your account and nowhere else.', 'Open secure sign-in page'],
-      3: ['ALL DONE', 'Password updated', 'Lock your laptop and sign in with the new password. We will update the saved copy on this laptop for you.', '']
+      3: ['ALL DONE', 'Password updated', 'Lock your laptop and sign in with the new password. We will update the saved copy on this laptop for you.', 'Lock and sign back in']
     },
     unlock: {
       1: ['STEP 1 OF 3', 'Unlock your account', 'First, let us make sure it is really you. We sent a request to your phone.', 'I approved it'],
       2: ['STEP 2 OF 3', 'Found the cause', 'An old password is still saved for the shared drive. That is what keeps locking you out. Remove it?', 'Remove it and unlock'],
-      3: ['ALL DONE', 'You are unlocked', 'Your account is unlocked and the old saved password is gone, so this should not happen again.', '']
+      3: ['ALL DONE', 'You are unlocked', 'Your account is unlocked and the old saved password is gone, so this should not happen again.', 'Back to home']
     }
   };
   const APPS = [
-    { id: 'pdf', name: 'PDF Editor', note: 'Approved. Installs in about 2 min', letter: 'P', tint: '#FDE8E8', ink: '#B91C1C', kind: 'install' },
-    { id: 'zoom', name: 'Zoom', note: 'Approved. Installs in about 1 min', letter: 'Z', tint: '#E6F0FF', ink: '#1D4ED8', kind: 'install' },
-    { id: 'visio', name: 'Visio', note: 'Needs manager approval, usually same day', letter: 'V', tint: '#E8EEFF', ink: '#3730A3', kind: 'request' },
-    { id: 'figma', name: 'Figma', note: 'Approved. Installs in about 1 min', letter: 'F', tint: '#F3EAFE', ink: '#7E22CE', kind: 'install' }
+    { id: 'pdf', name: 'PDF Editor', note: 'Approved. Installs in about 2 min', tags: 'pdf acrobat reader document', letter: 'P', tint: '#FDE8E8', ink: '#B91C1C', kind: 'install' },
+    { id: 'zoom', name: 'Zoom', note: 'Approved. Installs in about 1 min', tags: 'video meeting call', letter: 'Z', tint: '#E6F0FF', ink: '#1D4ED8', kind: 'install' },
+    { id: 'visio', name: 'Visio', note: 'Needs manager approval, usually same day', tags: 'diagram drawing flowchart', letter: 'V', tint: '#E8EEFF', ink: '#3730A3', kind: 'request' },
+    { id: 'figma', name: 'Figma', note: 'Approved. Installs in about 1 min', tags: 'design prototype ui', letter: 'F', tint: '#F3EAFE', ink: '#7E22CE', kind: 'install' }
   ];
   const CHECKS = [
     ['Antivirus and anti-malware', 'Signatures updated 2 hours ago', 'ok', 'On'],
@@ -187,38 +184,77 @@
     ['Threat detection', 'Connected 5 min ago', 'ok', 'On'],
     ['Firewall', 'On for all networks', 'ok', 'On'],
     ['Disk encryption', 'Recovery key saved by IT', 'ok', 'On'],
-    ['Windows updates', '1 security update installs tonight', 'warn', 'Tonight'],
+    ['Windows updates', '1 security update waiting for a restart', 'warn', 'Restart'],
     ['App updates', 'Chrome, Office and Zoom up to date', 'ok', 'Current'],
     ['Wi-Fi certificate', 'Valid until 12 Mar 2027. Renews by itself.', 'ok', '81 days'],
     ['VPN certificate', 'Expires 9 Jan 2027. Renewal starts tonight.', 'warn', '19 days']
   ];
-  const TIMELINE = [
-    ['Request created with device details', 'Today, 9:12 AM', '#16A34A', 600],
-    ['Assigned to Desktop Support', 'Today, 9:20 AM', '#16A34A', 600],
-    ['Technician is working on it', 'Now', '#4F46E5', 800],
-    ['Resolved', 'Expected today by 2 PM', '#D9DCEA', 500]
-  ];
-  const ACTIVITY = [
-    ['Cleared a stuck print job', 'Mon, 10:41 AM', false],
-    ['Freed 9.8 GB of temporary files', 'Tue, 1:05 PM', true],
-    ['Restarted the VPN service', 'Thu, 8:52 AM', false],
-    ['Updated antivirus signatures', 'Daily, automatic', false]
-  ];
+  const TIME_SLOTS = ['Tonight at 8 PM', 'Tomorrow at 7 AM', 'Tomorrow at 12 PM'];
+
+  // ---------- state ----------
+  const state = {
+    screen: 'home', fix: 'printer', pwd: 1, unlock: false, rated: false,
+    restartAt: null, picking: false, installed: {}, installing: {}, query: '',
+    undone: {}, dismissed: {}, stars: 0, quietHours: true, meetings: true, weekly: true,
+    requests: [
+      { id: 'INC0123456', title: 'Docking station not detected', status: 'In progress', timeline: [
+        ['Request created with device details', 'Today, 9:12 AM', '#16A34A', 600],
+        ['Assigned to Desktop Support', 'Today, 9:20 AM', '#16A34A', 600],
+        ['Technician is working on it', 'Now', '#4F46E5', 800],
+        ['Resolved', 'Expected today by 2 PM', '#D9DCEA', 500]] }
+    ],
+    activity: [
+      { id: 'a1', title: 'Cleared a stuck print job', when: 'Mon, 10:41 AM', undo: false },
+      { id: 'a2', title: 'Freed 9.8 GB of temporary files', when: 'Tue, 1:05 PM', undo: true },
+      { id: 'a3', title: 'Restarted the VPN service', when: 'Thu, 8:52 AM', undo: false },
+      { id: 'a4', title: 'Updated antivirus signatures', when: 'Daily, automatic', undo: false }
+    ],
+    nextTicket: 123457
+  };
+  const timers = [];
+  const announce = (msg) => { document.getElementById('live').textContent = msg; };
+  const set = (patch, opts) => { Object.assign(state, patch); render(opts); };
 
   // ---------- screens ----------
-  const back = '<a href="#" data-go="home" style="font-size:13px;padding:8px 4px">Back</a>';
+  const back = (to) => `<a href="#" data-go="${to || 'home'}" style="font-size:13px;padding:8px 4px;align-self:flex-start">Back</a>`;
   const tile = (go, bg, icon, label) => `<button class="tile" data-go="${go}"><i style="background:${bg}">${icon}</i>${label}</button>`;
+  const title = (text, sub) => `<div style="padding:4px"><h1 class="h1" tabindex="-1">${text}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+
+  function restartBlock() {
+    if (state.restartAt) {
+      return `<div class="note-ok">Done. We will restart ${state.restartAt.toLowerCase()} and reopen your apps. <a href="#" data-act="restart-cancel">Change</a></div>`;
+    }
+    if (state.picking) {
+      return `<div style="display:flex;flex-direction:column;gap:8px"><div class="sub" style="font-weight:600">Pick a time that suits you</div>${TIME_SLOTS.map((t) => `<button class="btn secondary" data-restart="${t}">${t}</button>`).join('')}<a href="#" data-act="pick-cancel" style="font-size:13px">Cancel</a></div>`;
+    }
+    return `<div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" data-restart="${TIME_SLOTS[0]}">${TIME_SLOTS[0]}</button><button class="btn secondary" style="flex:1" data-act="pick">Pick a time</button></div>`;
+  }
+
+  function appRows() {
+    const q = state.query.trim().toLowerCase();
+    const list = APPS.filter((a) => !q || (a.name + ' ' + a.tags).toLowerCase().includes(q));
+    if (!list.length) {
+      return `<div style="padding:16px 0;font-size:13.5px;color:#5B6075">No approved app matches "${esc(state.query)}". <a href="#" data-act="ask-app">Ask IT to add it</a></div>`;
+    }
+    return list.map((a) => {
+      const done = state.installed[a.id], busy = state.installing[a.id];
+      const label = busy ? 'Installing…' : done ? (a.kind === 'install' ? 'Installed' : 'Requested') : (a.kind === 'install' ? 'Install' : 'Request');
+      const style = done ? 'background:#E7F6EE;color:#166534' : (a.kind === 'install' ? 'background:#4F46E5;color:#fff' : 'background:#EEF0FF;color:#3730A3');
+      return `<div class="row"><span style="width:40px;height:40px;border-radius:12px;background:${a.tint};color:${a.ink};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0" aria-hidden="true">${a.letter}</span><div class="grow"><b>${a.name}</b><small>${a.note}</small></div><button class="btn" style="min-width:104px;min-height:40px;font-size:13px;border-radius:10px;${style}" data-install="${a.id}" ${done || busy ? 'disabled' : ''} aria-label="${label} ${a.name}">${label}</button></div>`;
+    }).join('');
+  }
 
   const screens = {
     home: () => `
+      <h1 class="sr" tabindex="-1">Home</h1>
       <div class="card health">
         <div style="position:relative;width:92px;height:92px;flex-shrink:0">
           <svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="#E4F4EA" stroke-width="9"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="#16A34A" stroke-width="9" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="0" transform="rotate(-90 46 46)"/></svg>
           <div class="pop" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${I.check('#15803D', 34, 3)}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
-          <div><div class="h1">All good</div><div class="sub">Your laptop is healthy. Checked 2 min ago.</div></div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span><span class="pill warn">1 update</span></div>
+          <div><div style="font-size:20px;font-weight:800">All good</div><div class="sub">Your laptop is healthy. Checked 2 min ago.</div></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill ok">Security</span><span class="pill ok">Storage</span><span class="pill ok">Speed</span>${state.restartAt ? '<span class="pill ok">Restart planned</span>' : '<span class="pill warn">1 update</span>'}</div>
         </div>
       </div>
       <button class="banner" data-go="activity"><div><b>3 things fixed for you this week</b><small>About 26 minutes of waiting saved</small></div><span>See what we did</span></button>
@@ -229,110 +265,243 @@
         ${tile('fix-printer', '#E6F6FB', I.printer('#0E7490'), 'Fix printer')}
         ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free up space')}
         ${tile('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app')}
-        ${tile('tickets', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
+        ${tile('new-request', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:10px;align-items:flex-start">
           <span style="width:32px;height:32px;border-radius:10px;background:#FEF3C7;display:flex;align-items:center;justify-content:center;flex-shrink:0">${I.restart('#B45309')}</span>
           <div><div style="font-weight:700;font-size:14px">Restart to finish 1 security update</div><div class="sub" style="font-size:12.5px">Takes about 4 minutes. We will never restart during a meeting.</div></div>
         </div>
-        ${state.scheduled
-          ? '<div class="pill ok" style="font-size:13px;border-radius:10px;padding:10px 12px;white-space:normal">Done. We will restart tonight at 8 PM and reopen your apps.</div>'
-          : '<div style="display:flex;gap:8px"><button class="btn primary" style="flex:1" data-act="schedule">Tonight at 8 PM</button><button class="btn secondary" style="flex:1">Pick a time</button></div>'}
+        ${restartBlock()}
       </div>`,
 
     fix: () => {
       const f = FIXES[state.fix];
-      return `${back}
+      return `${back()}
       <div class="card" style="border-radius:18px;padding:22px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
         <span class="pop" style="width:64px;height:64px;border-radius:999px;background:#E7F6EE;display:flex;align-items:center;justify-content:center">${I.check('#15803D', 30, 3)}</span>
-        <div class="h1">${f.title}</div><div class="sub" style="font-size:13.5px">${f.sub}</div>
+        <h1 class="h1" tabindex="-1">${f.title}</h1><div class="sub" style="font-size:13.5px">${f.sub}</div>
       </div>
-      <div class="card" style="padding:8px 16px">${f.steps.map(s => `<div style="display:flex;gap:12px;align-items:center;padding:10px 0"><span class="check">${I.check()}</span><span style="font-size:13.5px">${s}</span></div>`).join('')}</div>
+      <div class="card" style="padding:8px 16px">${f.steps.map((s) => `<div style="display:flex;gap:12px;align-items:center;padding:10px 0"><span class="check">${I.check()}</span><span style="font-size:13.5px">${s}</span></div>`).join('')}</div>
       <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
         ${state.rated
           ? '<span style="font-size:13.5px;font-weight:600;color:#166534">Thanks! Glad it is sorted.</span>'
-          : `<span style="font-size:13.5px;font-weight:600">Did that help?</span><div style="display:flex;gap:8px"><button class="icon-btn" style="border:1.5px solid #D9DCEA" aria-label="Yes, it helped" data-act="rate">${I.up('#15803D')}</button><button class="icon-btn" style="border:1.5px solid #D9DCEA" aria-label="No, get help" data-go="tickets">${I.down('#B91C1C')}</button></div>`}
+          : `<span style="font-size:13.5px;font-weight:600">Did that help?</span><div style="display:flex;gap:8px"><button class="icon-btn" style="border:1.5px solid #D9DCEA" aria-label="Yes, it helped" data-act="rate">${I.up('#15803D')}</button><button class="icon-btn" style="border:1.5px solid #D9DCEA" aria-label="No, get help from IT" data-go="new-request">${I.down('#B91C1C')}</button></div>`}
       </div>`;
     },
 
     pwd: () => {
-      const [label, title, body, cta] = PWD[state.unlock ? 'unlock' : 'reset'][state.pwd];
-      return `${back}
-      <div class="bars"><span class="on"></span><span class="${state.pwd >= 2 ? 'on' : ''}"></span><span class="${state.pwd >= 3 ? 'on' : ''}"></span></div>
+      const [label, heading, body, cta] = PWD[state.unlock ? 'unlock' : 'reset'][state.pwd];
+      return `${back()}
+      <div class="bars" role="progressbar" aria-label="Progress" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${state.pwd}"><span class="on"></span><span class="${state.pwd >= 2 ? 'on' : ''}"></span><span class="${state.pwd >= 3 ? 'on' : ''}"></span></div>
       <div style="font-size:12px;font-weight:700;color:#5B6075">${label}</div>
       <div class="card" style="border-radius:18px;padding:22px 18px;display:flex;flex-direction:column;gap:14px">
-        <div class="h1">${title}</div>
+        <h1 class="h1" tabindex="-1">${heading}</h1>
         <div style="font-size:14px;color:#5B6075;line-height:1.5">${body}</div>
         ${state.pwd === 1 ? `<div style="display:flex;align-items:center;gap:12px;background:#EEF0FF;border-radius:14px;padding:14px">${I.phone('#4F46E5')}<div style="font-size:13px"><div style="font-weight:700">Check your phone</div><div style="color:#4B5068">Tap Approve in your authenticator app</div></div></div>` : ''}
-        ${state.pwd < 3 ? `<button class="btn primary" style="min-height:48px;font-size:14.5px" data-act="pwd-next">${cta}</button>` : '<button class="btn success" style="min-height:48px;font-size:14.5px" data-go="home">Lock and sign back in</button>'}
+        ${state.pwd < 3
+          ? `<button class="btn primary" style="min-height:48px;font-size:14.5px" data-act="pwd-next">${cta}</button>`
+          : `<button class="btn success" style="min-height:48px;font-size:14.5px" data-go="home">${cta}</button>`}
       </div>
       <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:#5B6075;padding:0 4px">${I.shield('#5B6075')}<span>ZeroWait never sees or stores your password.</span></div>
-      <a href="#" data-go="tickets" style="font-size:13px;padding:4px">Having trouble? Get help from IT</a>`;
+      <a href="#" data-go="new-request" style="font-size:13px;padding:4px">Having trouble? Get help from IT</a>`;
     },
 
     apps: () => `
-      <div class="h1" style="padding:4px">Get an app</div>
-      <label class="search">${I.search('#5B6075')}<span class="sr">Search apps</span><input placeholder='Try "PDF editor" or "Zoom"'></label>
-      <div class="card" style="padding:4px 16px">${APPS.map(a => {
-        const done = state.installed[a.id];
-        const label = done ? (a.kind === 'install' ? 'Installed' : 'Requested') : (a.kind === 'install' ? 'Install' : 'Request');
-        const style = done ? 'background:#E7F6EE;color:#166534' : (a.kind === 'install' ? 'background:#4F46E5;color:#fff' : 'background:#EEF0FF;color:#3730A3');
-        return `<div class="row"><span style="width:40px;height:40px;border-radius:12px;background:${a.tint};color:${a.ink};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0">${a.letter}</span><div class="grow"><b>${a.name}</b><small>${a.note}</small></div><button class="btn" style="min-width:92px;min-height:40px;font-size:13px;border-radius:10px;${style}" data-install="${a.id}">${label}</button></div>`;
-      }).join('')}</div>
-      <div class="sub" style="font-size:12.5px;padding:0 4px">Cannot find it? <a href="#" data-go="tickets">Ask IT to add an app</a></div>`,
+      ${back()}
+      ${title('Get an app')}
+      <label class="search">${I.search('#5B6075')}<span class="sr">Search apps</span><input id="app-search" type="search" autocomplete="off" placeholder='Try "PDF editor" or "Zoom"' value="${esc(state.query)}"></label>
+      <div class="card" style="padding:4px 16px" id="app-list">${appRows()}</div>
+      <div class="sub" style="font-size:12.5px;padding:0 4px">Cannot find it? <a href="#" data-act="ask-app">Ask IT to add an app</a></div>`,
 
     prot: () => `
-      <div style="padding:4px"><div class="h1">Device protection</div><div class="sub">Checked every hour. You are protected.</div></div>
-      <div class="card" style="padding:4px 16px">${CHECKS.map(([n, d, k, s]) => `<div class="row"><div class="grow"><b>${n}</b><small>${d}</small></div><span class="pill ${k}" style="font-size:12px;font-weight:700">${s}</span></div>`).join('')}</div>`,
+      ${title('Device protection', 'Checked every hour. You are protected.')}
+      <div class="card" style="padding:4px 16px">${CHECKS.map(([n, d, k, s]) => {
+        const restartRow = n === 'Windows updates' && state.restartAt;
+        return `<div class="row"><div class="grow"><b>${n}</b><small>${restartRow ? 'Installs when you restart ' + state.restartAt.toLowerCase() : d}</small></div><span class="pill ${restartRow ? 'ok' : k}" style="font-size:12px;font-weight:700">${restartRow ? 'Planned' : s}</span></div>`;
+      }).join('')}</div>`,
 
     tickets: () => `
-      <div style="padding:4px"><div class="h1">Your requests</div><div class="sub">We already sent IT your device details, so nobody will ask twice.</div></div>
+      ${title('Your requests', 'We already sent IT your device details, so nobody will ask twice.')}
+      ${state.requests.map((r) => `
       <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-          <div><div style="font-size:12px;font-weight:700;color:#5B6075">INC0123456</div><div style="font-weight:700;font-size:15px">Docking station not detected</div></div>
-          <span class="pill brand" style="font-size:12px;font-weight:700">In progress</span>
+          <div style="min-width:0"><div style="font-size:12px;font-weight:700;color:#5B6075">${r.id}</div><div style="font-weight:700;font-size:15px;overflow-wrap:anywhere">${esc(r.title)}</div></div>
+          <span class="pill ${r.status === 'New' ? 'warn' : 'brand'}" style="font-size:12px;font-weight:700">${r.status}</span>
         </div>
-        <div>${TIMELINE.map(([l, w, c, fw], i) => `<div class="timeline-item"><div class="rail"><span class="dot" style="background:${c}"></span>${i < TIMELINE.length - 1 ? '<span class="line"></span>' : ''}</div><div style="padding-bottom:10px"><div style="font-size:13.5px;font-weight:${fw};color:${fw === 500 ? '#5B6075' : '#1B1D29'}">${l}</div><div class="sub" style="font-size:12px">${w}</div></div></div>`).join('')}</div>
-      </div>
-      <button class="btn" style="min-height:48px;border:1.5px dashed #B9BEDA;border-radius:14px;background:transparent;color:#4338CA;font-size:14px">Ask IT something new</button>`,
+        <div>${r.timeline.map(([l, w, c, fw], i) => `<div class="timeline-item"><div class="rail"><span class="dot" style="background:${c}"></span>${i < r.timeline.length - 1 ? '<span class="line"></span>' : ''}</div><div style="padding-bottom:10px"><div style="font-size:13.5px;font-weight:${fw};color:${fw === 500 ? '#5B6075' : '#1B1D29'}">${l}</div><div class="sub" style="font-size:12px">${esc(w)}</div></div></div>`).join('')}</div>
+      </div>`).join('')}
+      <button class="btn" style="min-height:48px;border:1.5px dashed #B9BEDA;border-radius:14px;background:transparent;color:#4338CA;font-size:14px" data-go="new-request">Ask IT something new</button>`,
+
+    'new-request': () => `
+      ${back('tickets')}
+      ${title('Ask IT for help', 'We attach your device details for you. Just tell us what is wrong.')}
+      <form class="card" id="request-form" style="display:flex;flex-direction:column;gap:14px" novalidate>
+        <label class="field">What is it about?
+          <select id="req-cat"><option>Something is broken</option><option>I need access to something</option><option>I need an app that is not in the catalog</option><option>Something else</option></select>
+        </label>
+        <label class="field">Describe it in your own words
+          <textarea id="req-text" placeholder="For example: my second screen stays black after I dock my laptop" maxlength="500"></textarea>
+        </label>
+        <div id="req-error" role="alert" style="font-size:12.5px;color:#B91C1C;font-weight:600"></div>
+        <button class="btn primary" type="submit" style="min-height:48px;font-size:14.5px">Send to IT</button>
+      </form>`,
 
     activity: () => `
-      <div style="padding:4px"><div class="h1">What we did this week</div><div class="sub">Every fix is logged. Tap Undo if something is not right.</div></div>
-      <div class="card" style="padding:4px 16px">${ACTIVITY.map(([t, w, u]) => `<div class="row"><span style="width:36px;height:36px;border-radius:10px;background:#E7F6EE;display:flex;align-items:center;justify-content:center;flex-shrink:0">${I.check('#15803D', 16, 3)}</span><div class="grow"><b style="font-size:13.5px">${t}</b><small>${w}</small></div>${u ? '<button class="btn secondary" style="min-height:36px;font-size:12.5px;border-radius:10px">Undo</button>' : ''}</div>`).join('')}</div>`
+      ${title('What we did this week', 'Every fix is logged. Tap Undo if something is not right.')}
+      <div class="card" style="padding:4px 16px">${state.activity.map((a) => {
+        const undone = state.undone[a.id];
+        return `<div class="row"><span style="width:36px;height:36px;border-radius:10px;background:${undone ? '#F1F2F7' : '#E7F6EE'};display:flex;align-items:center;justify-content:center;flex-shrink:0">${undone ? I.restart('#5B6075') : I.check('#15803D', 16, 3)}</span><div class="grow"><b style="font-size:13.5px">${a.title}</b><small>${undone ? 'Undone. Files were restored from quarantine.' : a.when}</small></div>${a.undo && !undone ? `<button class="btn secondary" style="min-height:36px;font-size:12.5px;border-radius:10px" data-undo="${a.id}" aria-label="Undo: ${a.title}">Undo</button>` : ''}</div>`;
+      }).join('')}</div>`,
+
+    settings: () => `
+      ${back()}
+      ${title('Settings', 'Choose when ZeroWait may talk to you.')}
+      <div class="card" style="padding:4px 16px">
+        <label class="toggle"><span><b style="font-size:14px;display:block">Quiet hours</b><small class="sub" style="font-size:12px">No notifications from 7 PM to 8 AM</small></span><input type="checkbox" data-setting="quietHours" ${state.quietHours ? 'checked' : ''}></label>
+        <label class="toggle"><span><b style="font-size:14px;display:block">Stay quiet in meetings</b><small class="sub" style="font-size:12px">Hold messages while you present or are on a call</small></span><input type="checkbox" data-setting="meetings" ${state.meetings ? 'checked' : ''}></label>
+        <label class="toggle"><span><b style="font-size:14px;display:block">Friday summary</b><small class="sub" style="font-size:12px">A short note on what we fixed this week</small></span><input type="checkbox" data-setting="weekly" ${state.weekly ? 'checked' : ''}></label>
+      </div>
+      <div class="sub" style="font-size:12.5px;padding:0 4px">Security checks and fixes keep running whatever you choose here.</div>`
   };
 
-  // ---------- render + events ----------
+  // ---------- notifications panel ----------
+  function toast(id, bg, icon, heading, text, actions) {
+    if (state.dismissed[id]) {
+      return `<div class="toast" style="box-shadow:none;background:#F1F2F7"><div style="font-size:13px;color:#4B5068">${state.dismissed[id]}</div></div>`;
+    }
+    return `<div class="toast"><span class="ic" style="background:${bg}">${icon}</span><div style="flex:1;min-width:0"><b>${heading}</b><p>${text}</p>${actions ? `<div class="actions">${actions}</div>` : ''}</div></div>`;
+  }
+  function renderNotes() {
+    const restartActions = state.restartAt
+      ? ''
+      : `<button class="btn primary" data-restart="${TIME_SLOTS[0]}">${TIME_SLOTS[0]}</button><button class="btn secondary" data-dismiss="restart" data-msg="OK. We will ask again tomorrow morning.">Later</button>`;
+    document.getElementById('notes').innerHTML = `
+      <h2>AFTER A SILENT FIX</h2>
+      ${toast('printer', '#E7F6EE', I.check('#15803D', 18, 3), 'Your printer is working again', 'A job got stuck. We cleared it and your document is printing.')}
+      ${toast('disk', '#E7F6EE', I.disk('#15803D'), 'We freed 9.8 GB for you', state.undone.a2 ? 'You undid this cleanup. Your files are back.' : 'Only temporary files. Your documents were not touched.',
+        state.undone.a2 ? '' : '<button class="btn secondary" data-undo="a2">Undo</button><button class="btn soft" data-go="activity">Show details</button>')}
+      ${toast('vpn', '#E7F6EE', I.shieldOk('#15803D'), 'Your VPN access was renewed', 'Your VPN certificate was due to expire in 19 days. It now runs until January 2028.')}
+      <h2>WHEN WE NEED YOU</h2>
+      ${toast('restart', '#FEF3C7', I.restart('#B45309'), state.restartAt ? 'Restart planned' : 'Restart tonight to finish an update?',
+        state.restartAt ? `We will restart ${state.restartAt.toLowerCase()} and reopen your apps.` : 'It keeps your laptop safe and takes about 4 minutes.', restartActions)}
+      ${toast('password', '#EEF0FF', I.key('#4F46E5'), 'Your password expires in 3 days', 'Change it now in under a minute and skip the Monday lockout.',
+        '<button class="btn primary" data-go="pwd">Change now</button><button class="btn secondary" data-dismiss="password" data-msg="OK. We will remind you tomorrow.">Remind me tomorrow</button>')}
+      <h2>EVERY FRIDAY</h2>
+      <div class="weekly">
+        <b style="font-size:17px;font-weight:800">Your laptop this week</b>
+        <div class="stats"><div><b>3</b><small>issues fixed</small></div><div><b>26 min</b><small>waiting saved</small></div><div><b>2</b><small>updates done</small></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13px;color:#E0E7FF">${state.stars ? `Thanks for rating us ${state.stars} out of 5.` : 'How was your week with ZeroWait?'}</span>
+          <span class="stars" role="group" aria-label="Rate your week">${[1, 2, 3, 4, 5].map((n) => `<button data-stars="${n}" aria-label="${n} out of 5" aria-pressed="${state.stars === n}">${I.star(n <= state.stars)}</button>`).join('')}</span>
+        </div>
+      </div>`;
+  }
+
+  // ---------- render ----------
   const content = document.getElementById('content');
   const nav = document.getElementById('nav');
-  function render() {
+  const TAB_OF = { prot: 'prot', tickets: 'tickets', 'new-request': 'tickets', activity: 'activity' };
+  function render(opts) {
+    const changedScreen = content.dataset.screen !== state.screen;
     content.innerHTML = screens[state.screen]();
-    content.scrollTop = 0;
-    const tab = ['prot', 'tickets', 'activity'].includes(state.screen) ? state.screen : 'home';
-    nav.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.go === tab));
+    content.dataset.screen = state.screen;
+    content.classList.toggle('animate', changedScreen);
+    const tab = TAB_OF[state.screen] || 'home';
+    nav.querySelectorAll('button').forEach((b) => {
+      if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    renderNotes();
+    if (changedScreen) {
+      content.scrollTop = 0;
+      const heading = content.querySelector('h1');
+      if (heading && !(opts && opts.keepFocus)) heading.focus({ preventScroll: true });
+    }
   }
 
   function go(target) {
+    // Finish any install that is still running before leaving the screen.
+    timers.forEach(clearTimeout); timers.length = 0;
+    Object.keys(state.installing).forEach((id) => { delete state.installing[id]; state.installed[id] = true; });
     if (target === 'fix-printer') return set({ screen: 'fix', fix: 'printer', rated: false });
     if (target === 'fix-disk') return set({ screen: 'fix', fix: 'disk', rated: false });
     if (target === 'pwd') return set({ screen: 'pwd', pwd: 1, unlock: false });
     if (target === 'unlock') return set({ screen: 'pwd', pwd: 1, unlock: true });
-    set({ screen: target });
+    if (target === 'apps') return set({ screen: 'apps', query: '' });
+    set({ screen: target, picking: false });
   }
 
+  // ---------- events ----------
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-go],[data-act],[data-install]');
-    if (!el) return;
+    const el = e.target.closest('[data-go],[data-act],[data-install],[data-restart],[data-undo],[data-dismiss],[data-stars]');
+    if (!el || el.disabled) return;
     e.preventDefault();
-    if (el.dataset.go) return go(el.dataset.go);
-    if (el.dataset.install) return set({ installed: Object.assign({}, state.installed, { [el.dataset.install]: true }) });
-    const act = el.dataset.act;
-    if (act === 'schedule') set({ scheduled: true });
-    if (act === 'rate') set({ rated: true });
-    if (act === 'pwd-next') set({ pwd: Math.min(3, state.pwd + 1) });
+    const d = el.dataset;
+    if (d.go) return go(d.go);
+    if (d.restart) { announce('Restart planned ' + d.restart.toLowerCase()); return set({ restartAt: d.restart, picking: false }, { keepFocus: true }); }
+    if (d.undo) { announce('Undone'); return set({ undone: Object.assign({}, state.undone, { [d.undo]: true }) }, { keepFocus: true }); }
+    if (d.dismiss) return set({ dismissed: Object.assign({}, state.dismissed, { [d.dismiss]: d.msg }) }, { keepFocus: true });
+    if (d.stars) return set({ stars: Number(d.stars) }, { keepFocus: true });
+    if (d.install) {
+      const id = d.install, app = APPS.find((a) => a.id === id);
+      set({ installing: Object.assign({}, state.installing, { [id]: true }) }, { keepFocus: true });
+      timers.push(setTimeout(() => {
+        const installing = Object.assign({}, state.installing); delete installing[id];
+        state.installing = installing; state.installed = Object.assign({}, state.installed, { [id]: true });
+        announce(app.name + (app.kind === 'install' ? ' installed' : ' requested'));
+        if (state.screen === 'apps') document.getElementById('app-list').innerHTML = appRows();
+      }, 1200));
+      return;
+    }
+    switch (d.act) {
+      case 'rate': return set({ rated: true }, { keepFocus: true });
+      case 'pwd-next': set({ pwd: Math.min(3, state.pwd + 1) }); return content.querySelector('h1').focus();
+      case 'pick': return set({ picking: true }, { keepFocus: true });
+      case 'pick-cancel': return set({ picking: false }, { keepFocus: true });
+      case 'restart-cancel': return set({ restartAt: null, picking: true }, { keepFocus: true });
+      case 'ask-app': {
+        const q = state.query.trim();
+        go('new-request');
+        document.getElementById('req-cat').value = 'I need an app that is not in the catalog';
+        if (q) document.getElementById('req-text').value = 'Please add ' + q + ' to the app catalog.';
+        return;
+      }
+    }
   });
 
-  render();
+  // App search filters the list in place, so the text box keeps focus while typing.
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'app-search') {
+      state.query = e.target.value;
+      document.getElementById('app-list').innerHTML = appRows();
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const key = e.target.dataset && e.target.dataset.setting;
+    if (key) state[key] = e.target.checked;
+  });
+
+  document.addEventListener('submit', (e) => {
+    if (e.target.id !== 'request-form') return;
+    e.preventDefault();
+    const text = document.getElementById('req-text').value.trim();
+    if (text.length < 5) {
+      document.getElementById('req-error').textContent = 'Please add a few words so IT knows what is wrong.';
+      document.getElementById('req-text').focus();
+      return;
+    }
+    const cat = document.getElementById('req-cat').value;
+    const id = 'INC0' + state.nextTicket;
+    const request = { id, title: text.length > 70 ? text.slice(0, 67) + '…' : text, status: 'New', timeline: [
+      ['Request created with device details', 'Just now · ' + cat, '#16A34A', 600],
+      ['Waiting for a technician', 'Usually within 1 hour', '#4F46E5', 800],
+      ['Resolved', 'We will keep you posted here', '#D9DCEA', 500]] };
+    announce('Request ' + id + ' sent to IT');
+    set({ requests: [request].concat(state.requests), nextTicket: state.nextTicket + 1, screen: 'tickets' });
+  });
+
+  render({ keepFocus: true });
 })();
 </script>
 </body>

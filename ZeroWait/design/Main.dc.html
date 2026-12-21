@@ -171,7 +171,7 @@ button{font-family:inherit;cursor:pointer}
 <button onClick="{{ pwdNext }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #4F46E5; color: #FFFFFF; font-weight: 700; font-size: 14.5px">{{ pwdCta }}</button>
 </sc-if>
 <sc-if value="{{ pwdDone }}" hint-placeholder-val="{{ false }}">
-<button onClick="{{ goHome }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #16A34A; color: #FFFFFF; font-weight: 700; font-size: 14.5px">Lock and sign back in</button>
+<button onClick="{{ goHome }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #16A34A; color: #FFFFFF; font-weight: 700; font-size: 14.5px">{{ pwdDoneLabel }}</button>
 </sc-if>
 </div>
 <div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #5B6075; padding: 0 4px">
@@ -370,7 +370,7 @@ class Component extends DCLogic {
       notRated: !s.rated, rated: s.rated,
       fixTitle: f.title, fixSub: f.sub, fixSteps: f.steps.map((l) => ({ label: l })),
       pwdStepLabel: p.label, pwdTitle: p.title, pwdBody: p.body, pwdCta: p.cta,
-      pwdStep1: s.pwd === 1, pwdNotDone: s.pwd < 3, pwdDone: s.pwd === 3,
+      pwdDoneLabel: s.unlock ? 'Back to home' : 'Lock and sign back in', pwdStep1: s.pwd === 1, pwdNotDone: s.pwd < 3, pwdDone: s.pwd === 3,
       bar2: s.pwd >= 2 ? '#4F46E5' : '#DDE0F0', bar3: s.pwd >= 3 ? '#4F46E5' : '#DDE0F0',
       apps: apps, checks: checks, timeline: timeline, activity: activity,
       navHome: (s.screen === 'home' || s.screen === 'fix' || s.screen === 'pwd' || s.screen === 'apps') ? on : off,
