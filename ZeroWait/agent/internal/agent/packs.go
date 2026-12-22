@@ -255,14 +255,17 @@ func (e *Engine) reach(ctx context.Context, site string) (*http.Response, error)
 	return res, nil
 }
 
-func (e *Engine) siteChecks(ctx context.Context) (list []device.Check, bad bool) {
+func (e *Engine) siteChecks(ctx context.Context) (list []device.Check, bad bool, date string) {
 	_, pac := e.dev.SystemProxy(ctx)
 	for _, s := range e.cfg.CheckSites {
 		host := s
 		if u, err := url.Parse(s); err == nil {
 			host = u.Host
 		}
-		_, err := e.reach(ctx, s)
+		res, err := e.reach(ctx, s)
+		if err == nil && date == "" {
+			date = res.Header.Get("Date")
+		}
 		c := device.Check{ID: host, Name: host, Detail: "Opens normally", Level: device.OK, Pill: "OK"}
 		var cert *tls.CertificateVerificationError
 		switch {
@@ -294,7 +297,7 @@ func (e *Engine) wifiPack() pack {
 			if w.SSID != "" {
 				name += " " + w.SSID
 			}
-			sites, bad := e.siteChecks(ctx)
+			sites, bad, _ := e.siteChecks(ctx)
 			vpn := device.Check{ID: "vpn", Name: "VPN", Detail: "Not connected", Level: device.Unknown, Pill: "Off"}
 			if w.VPN {
 				vpn = device.Check{ID: "vpn", Name: "VPN", Detail: "Connected", Level: device.OK, Pill: "On"}
@@ -394,13 +397,11 @@ func (e *Engine) browserPack() pack {
 		fixed:  [2]string{"Secure sites open again", ""},
 		failed: [2]string{"Secure sites have a problem", "See below for what we found."},
 		detect: func(ctx context.Context, _ string) finding {
-			sites, bad := e.siteChecks(ctx)
+			sites, bad, date := e.siteChecks(ctx)
 			clock := device.Check{ID: "clock", Name: "Clock", Detail: "Could not compare it", Level: device.Unknown, Pill: "Unknown"}
-			if res, err := e.reach(ctx, e.cfg.CheckSites[0]); err == nil {
-				if t, err := http.ParseTime(res.Header.Get("Date")); err == nil {
-					off := time.Since(t).Abs()
-					clock = check(off < 5*time.Minute, "clock", "Clock", "Correct", "Wrong by "+off.Round(time.Minute).String()+", which breaks secure sites")
-				}
+			if t, err := http.ParseTime(date); err == nil {
+				off := time.Since(t).Abs()
+				clock = check(off < 5*time.Minute, "clock", "Clock", "Correct", "Wrong by "+off.Round(time.Minute).String()+", which breaks secure sites")
 			}
 			return finding{bad: bad || clock.Level == device.Bad, checks: append(sites, clock)}
 		},

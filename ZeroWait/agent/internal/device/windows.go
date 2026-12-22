@@ -74,7 +74,8 @@ func (w *win) Info(ctx context.Context) Info {
 	i := Info{OS: "windows", OSName: "Windows", Elevated: windows.GetCurrentProcessToken().IsElevated()}
 	i.Hostname, _ = os.Hostname()
 	if u, err := user.Current(); err == nil {
-		i.User, i.FullName = u.Username[strings.LastIndex(u.Username, `\`)+1:], u.Name
+		// Without a full name, Windows gives "PC\user" here.
+		i.User, i.FullName = u.Username[strings.LastIndex(u.Username, `\`)+1:], u.Name[strings.LastIndex(u.Name, `\`)+1:]
 	}
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE); err == nil {
 		name, _, _ := k.GetStringValue("ProductName")
