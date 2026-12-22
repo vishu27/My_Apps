@@ -92,6 +92,15 @@
     const day = days === 0 ? 'Today' : days === -1 ? 'Yesterday' : days === 1 ? 'Tomorrow' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
     return day + ', ' + clock(t);
   }
+  function ago(t) {
+    const min = Math.floor((Date.now() - new Date(t)) / 60000);
+    return min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 1440 ? plural(Math.floor(min / 60), 'hour', 'hours') + ' ago' : plural(Math.floor(min / 1440), 'day', 'days') + ' ago';
+  }
+  // Account names such as ISS or jsmith2 are not what people are called, so the greeting leaves them out.
+  function firstName() {
+    const w = (S.info.full_name || S.info.user || '').trim().split(/\s+/)[0];
+    return /^[\p{L}\p{M}'’-]{2,}$/u.test(w) && !/^([A-Z]+|[a-z]+)$/.test(w) ? w : '';
+  }
   const TONE = { ok: 'ok', warn: 'warn', bad: 'bad', unknown: 'unknown' };
   const worst = (list) => list.some((c) => c.level === 'bad') ? 'bad' : list.some((c) => c.level === 'warn') ? 'warn' : list.some((c) => c.level === 'ok') ? 'ok' : 'unknown';
   const mark = (level) => level === 'ok' ? `<span class="step-ic" style="background:#16A34A">${I.check()}</span>`
@@ -126,31 +135,35 @@
 
   // ---------- live CPU and RAM ----------
   const level = (pct) => (pct >= 90 ? ['#DC2626', 'Very busy'] : pct >= 70 ? ['#D97706', 'Busy'] : ['#16A34A', 'Normal']);
-  const spark = (list) => list.length < 2 ? '' : list.map((v, i) => `${(i / (list.length - 1)) * 100},${26 - (v / 100) * 24}`).join(' ');
   const last = (l) => l.length ? l[l.length - 1] : 0;
+  const HISTORY = 30;
   function perfBlock() {
-    const meter = (id, label) => `<div>
-        <div class="m-head"><b>${label}</b><span id="${id}-val"></span></div>
+    const meter = (id, label) => `<div class="meter-row"><b>${label}</b>
         <div class="meter-track" role="meter" id="${id}-meter" aria-label="${label} use" aria-valuemin="0" aria-valuemax="100"><div class="meter-fill" id="${id}-fill"></div></div>
-        <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline id="${id}-spark" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
-      </div>`;
-    return `<div id="perf" role="group" aria-label="Live performance">
-      <div class="m-head" style="margin-bottom:8px"><span style="font-size:12.5px;font-weight:800"><span class="live-dot" aria-hidden="true"></span>Live performance</span><span style="display:flex;align-items:center;gap:6px;min-width:0"><span id="perf-top" style="font-size:11px;font-weight:600;color:#5B6075;overflow:hidden;text-overflow:ellipsis;max-width:170px"></span><span class="pill ok" id="perf-status" style="font-size:11px;padding:2px 8px"></span></span></div>
-      <div class="meters">${meter('cpu', 'CPU')}${meter('ram', 'RAM')}</div></div>`;
+        <span class="meter-val" id="${id}-val"></span></div>
+      <div class="hist" id="${id}-hist" aria-hidden="true">${'<i></i>'.repeat(HISTORY)}</div>`;
+    return `<section class="card perf" id="perf" aria-label="Live performance">
+      <div class="perf-head"><b><span class="live-dot" aria-hidden="true"></span>Live performance</b><span class="pill ok" id="perf-status"></span></div>
+      ${meter('cpu', 'CPU')}${meter('ram', 'RAM')}
+      <div class="perf-foot"><span id="perf-top"></span>Updates every 2 seconds</div></section>`;
   }
   function tickPerf() {
     if (!$('perf') || !S) return;
     const p = S.perf, ready = p.cpu.length > 0, cpu = last(p.cpu), ram = last(p.ram);
     [['cpu', cpu, ready ? cpu + '%' : 'Reading…', p.cpu], ['ram', ram, ready ? p.ram_used.toFixed(1) + ' of ' + Math.round(p.ram_total) + ' GB' : 'Reading…', p.ram]].forEach(([id, pct, text, list]) => {
-      const colour = level(pct)[0];
-      $(id + '-fill').style.width = pct + '%'; $(id + '-fill').style.background = colour;
+      $(id + '-fill').style.width = pct + '%'; $(id + '-fill').style.background = level(pct)[0];
       $(id + '-meter').setAttribute('aria-valuenow', pct); $(id + '-meter').setAttribute('aria-valuetext', text);
       $(id + '-val').textContent = text;
-      $(id + '-spark').setAttribute('points', spark(list)); $(id + '-spark').setAttribute('stroke', colour);
+      // The newest reading is on the right. Bars with no reading yet stay flat and grey.
+      [...$(id + '-hist').children].forEach((bar, i) => {
+        const v = list[list.length - HISTORY + i];
+        bar.style.height = (v === undefined ? 0 : v) + '%';
+        bar.style.background = v === undefined ? '#E8EAF3' : v >= 90 ? '#F2A3A3' : v >= 70 ? '#F0C08A' : '#97D6B0';
+      });
     });
     const top = Math.max(cpu, ram);
     $('perf-status').textContent = ready ? level(top)[1] : 'Starting'; $('perf-status').className = 'pill ' + (top >= 70 ? 'warn' : 'ok');
-    $('perf-top').textContent = p.top ? 'Top: ' + p.top : '';
+    $('perf-top').textContent = p.top ? 'Top: ' + p.top + ' · ' : '';
   }
 
   // ---------- password and Wi-Fi cards ----------
@@ -164,10 +177,10 @@
       small = new Date(p.expires).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' · Change now';
     }
     const net = { wifi: ['Connected to Wi-Fi', w.ssid || 'Name hidden'], wired: ['Network', 'Connected by cable'], offline: ['Network', 'Not connected'], unknown: ['Network', 'Checking…'] }[w.state || 'unknown'];
-    const detail = [w.band, w.vpn ? 'VPN on' : '', w.name_blocked ? 'Needs location access' : ''].filter(Boolean).join(' · ') || 'Check my connection';
+    const detail = [w.band, w.vpn ? 'VPN on' : '', w.name_blocked ? 'Needs location access' : ''].filter(Boolean).join(' · ') || (w.state === 'offline' ? 'Fix it now' : 'Check it now');
     return `<div class="info-row">
       <button class="info card" data-go="pwd" id="pwd-age"><i style="background:${warn ? '#FEF3C7' : '#E7F6EE'}">${I.key(warn ? '#B45309' : '#15803D')}</i><span class="grow"><small>${p.known && !p.never ? 'Password expires in' : 'Password'}</small><b style="color:${warn ? '#92400E' : 'inherit'}">${big}</b><small>${small}</small></span></button>
-      <button class="info card" data-go="fix-wifi" id="wifi-now"><i style="background:#E6F0FF">${I.wifi('#1D4ED8')}</i><span class="grow"><small>${net[0]}</small><b id="wifi-ssid">${esc(net[1])}</b><small>${w.state === 'wifi' && w.signal ? bars(w.signal) + ' ' : ''}${esc(detail)}</small></span></button>
+      <button class="info card" data-go="fix-wifi" id="wifi-now"><i style="background:#E6F0FF">${I.wifi('#1D4ED8')}</i><span class="grow"><small>${net[0]}</small><b id="wifi-ssid">${esc(net[1])}</b><small>${w.state === 'wifi' && w.signal ? bars(w.signal) + '&ensp;' : ''}${esc(detail)}</small></span></button>
     </div>`;
   }
 
@@ -175,14 +188,24 @@
   function slots() {
     const at = (days, hour) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
     const list = [];
-    if (new Date().getHours() < 20) list.push(['Tonight 8 PM', at(0, 20)]);
-    return list.concat([['Tomorrow 7 AM', at(1, 7)], ['Tomorrow 12 PM', at(1, 12)]]);
+    if (new Date().getHours() < 20) list.push(['Tonight at 8 PM', at(0, 20)]);
+    return list.concat([['Tomorrow at 7 AM', at(1, 7)], ['Tomorrow at 12 PM', at(1, 12)]]);
   }
+  const slot = (l, d, look) => `<button class="btn ${look}" data-restart="${d.toISOString()}">${l}</button>`;
   function restartBlock() {
     if (S.restart_at) return `<div class="note-ok">Restart planned: ${when(S.restart_at)}. <a href="#" data-act="restart-cancel">Cancel</a></div>`;
-    if (ui.picking) return slots().map(([l, d]) => `<button class="btn secondary" data-restart="${d.toISOString()}">${l}</button>`).join('') + '<a href="#" data-act="pick-cancel" style="font-size:12.5px">Not now</a>';
-    if (S.reboot.pending) return `<span class="txt">${I.restart('#B45309')} <span style="vertical-align:3px">A restart will finish an update</span></span><button class="btn primary" data-act="pick">Choose a time</button>`;
-    return `<span class="txt" style="font-weight:500">No restart needed. Last one ${S.uptime_days ? plural(S.uptime_days, 'day', 'days') + ' ago' : 'today'}.</span>`;
+    if (ui.picking) return slots().map(([l, d]) => slot(l, d, 'secondary')).join('') + '<a href="#" data-act="pick-cancel" style="font-size:12.5px">Not now</a>';
+    if (S.reboot.pending) return `<span class="txt">${I.restart('#B45309')}An update needs a restart</span>${slot(...slots()[0], 'primary')}<button class="btn secondary" data-act="pick">Other time</button>`;
+    return `<span class="txt">${I.restart('#15803D')}No restart needed. Last one ${S.uptime_days ? plural(S.uptime_days, 'day', 'days') + ' ago' : 'today'}.</span>`;
+  }
+
+  // The purple bar shows a message that needs an answer, and otherwise what was fixed this week.
+  // The demo has its messages beside the app, so it always shows the week.
+  function bannerBlock() {
+    const ask = S.demo ? null : S.toasts.find((t) => t.kind === 'ask');
+    const n = S.fixed_week;
+    return ask ? `<button class="banner" data-go="messages"><b>${esc(ask.title)}</b><span>See message</span></button>`
+      : `<button class="banner" data-go="activity"><b>${n ? plural(n, 'fix', 'fixes') + ' this week' : 'No fixes this week'}</b><span>See what we did</span></button>`;
   }
 
   function outageBlock() {
@@ -215,37 +238,42 @@
       const head = bad ? 'Needs attention' : warn ? 'Almost perfect' : sec === 'ok' ? 'All good' : S.checked ? 'No problems seen' : 'Checking…';
       const colour = bad || warn ? ['#FEF3C7', '#D97706', '#B45309'] : ['#E4F4EA', '#16A34A', '#15803D'];
       const pill = (t, l) => `<span class="pill ${l}">${t}</span>`;
+      const look = S.posture.concat(S.health).filter((c) => c.level === 'bad' || c.level === 'warn');
+      const why = look.length ? `<a href="#" data-go="prot">See ${esc(look[0].name)}${look.length > 1 ? ' and ' + (look.length - 1) + ' more' : ''}</a>`
+        : S.disk_low ? 'Your disk is almost full.' : S.wifi.state === 'offline' ? 'You are not connected.' : S.reboot.pending ? 'An update is waiting for a restart.' : sec === 'ok' ? 'Your computer is healthy.' : S.checked ? 'Some checks gave no answer.' : 'This can take a minute.';
       return `
       <h1 class="sr" tabindex="-1">Home</h1>
       <div class="help-search">
-        <label class="search"><span style="flex-shrink:0">${I.search('#5B6075')}</span><span class="sr">Describe your problem</span><input id="help-search" type="search" autocomplete="off" placeholder="What's wrong? Try: headset not working" value="${esc(ui.help)}"></label>
+        <div class="search"><label for="help-search"><span class="sr">Describe your problem</span>${I.search('#5B6075')}</label><input id="help-search" type="search" autocomplete="off" placeholder="What's wrong? Try: headset not working" value="${esc(ui.help)}"><button class="all-help" data-go="all">All help</button></div>
         <div id="help-results">${helpResults()}</div>
       </div>
       ${outageBlock()}
-      <section class="card health status" aria-label="Device health">
-        <div class="top">
-          <div style="position:relative;width:52px;height:52px;flex-shrink:0">
-            <svg width="52" height="52" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="${colour[0]}" stroke-width="11"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="${colour[1]}" stroke-width="11" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="${bad ? 90 : warn ? 40 : 0}" transform="rotate(-90 46 46)"/></svg>
-            <div class="pop" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${bad || warn ? svg('<path d="M12 5v9M12 18.5v.5"/>', colour[2], 22, 3) : I.check(colour[2], 22, 3)}</div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:17px;font-weight:800">${head}</span><button class="banner mini" data-go="activity">${S.fixed_week} fixed this week ›</button></div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px">${pill('Security', TONE[sec])}${pill(gb(S.disk.free) + ' free', S.disk_low ? 'bad' : 'ok')}${pill('Speed', hot ? 'warn' : 'ok')}</div>
-          </div>
+      <section class="card health" aria-label="Device health">
+        <div class="ring-box">
+          <svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="${colour[0]}" stroke-width="9"/><circle class="ring" cx="46" cy="46" r="38" fill="none" stroke="${colour[1]}" stroke-width="9" stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="${bad ? 90 : warn ? 40 : 0}" transform="rotate(-90 46 46)"/></svg>
+          <div class="pop">${bad || warn ? svg('<path d="M12 5v9M12 18.5v.5"/>', colour[2], 24, 3) : I.check(colour[2], 24, 3)}</div>
         </div>
-        ${perfBlock()}
-        <div class="restart-row">${restartBlock()}</div>
+        <div class="health-text">
+          <b class="health-head">${head}</b>
+          <div class="sub">${why}${S.checked ? ' <span class="nowrap">Checked ' + ago(S.checked) + '.</span>' : ''}</div>
+          <div class="pills">${pill('Security', TONE[sec])}${pill(gb(S.disk.free) + ' free', S.disk_low ? 'bad' : 'ok')}${pill('Speed', hot ? 'warn' : 'ok')}${S.reboot.pending ? pill('Restart due', 'warn') : ''}</div>
+        </div>
       </section>
+      ${perfBlock()}
+      ${bannerBlock()}
       ${infoRow()}
       <div class="tiles" role="group" aria-label="What do you need?">
+        ${tile('pwd', '#EEF0FF', I.key('#4F46E5'), 'Reset password')}
         ${tile('unlock', '#FFF1E6', I.lock('#C2410C'), 'Unlock account')}
         ${tile('fix-printer', '#E6F6FB', I.printer('#0E7490'), 'Fix printer')}
-        ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free space')}
+        ${tile('fix-disk', '#E7F6EE', I.disk('#15803D'), 'Free up space')}
         ${tile('apps', '#F3EAFE', I.apps('#7E22CE'), 'Get an app')}
         ${tile('new-request', '#FDEBF3', I.chat('#BE185D'), 'Talk to IT')}
-        ${tile('all', '#F1F2F7', I.chevron('#4B5068'), 'More help')}
-      </div>`;
+      </div>
+      <section class="card restart-row" aria-label="Restart">${restartBlock()}</section>`;
     },
+
+    messages: () => `${back()}${title('Messages')}${S.demo ? notesHTML() : messageList()}`,
 
     fix: () => {
       const f = ui.fix;
@@ -315,7 +343,7 @@
         <button class="btn primary" type="submit" style="min-height:48px;font-size:14.5px">Send to IT</button>
       </form>`,
 
-    activity: () => `${title('What we did', 'Every change is logged on this computer.' + (S.audit_ok ? '' : ' The log was changed by someone, so older entries may be wrong.'))}
+    activity: () => `${title('What we did', 'Every change is logged on this computer.' + (S.audit_ok ? '' : ' The log was changed by someone, so older entries may be wrong.'))}${weekBlock()}
       <div class="card" style="padding:4px 16px">${S.activity.map((a) => {
         const good = a.result === 'fixed';
         const sub = a.undone ? 'Undone. The files are back.' : when(a.at) + ' · ' + (a.trigger === 'auto' ? 'Automatic' : 'You asked') + (a.seconds >= 1 ? ' · ' + Math.round(a.seconds) + ' s' : '') + (a.purged ? ' · Space freed' : '') + (a.ticket ? ' · ' + a.ticket : '');
@@ -373,20 +401,25 @@
     }
   };
 
-  // ---------- right-hand panel ----------
-  function notesHTML() {
-    const demo = S.demo ? `<h2>DEMO CONTROLS</h2><div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:13px;line-height:1.5">Each button causes a real, harmless problem on this computer. ZeroWait then finds it and fixes it.</div>
-        <div class="demo-grid"><button class="btn soft" data-demo="service">Stop ${S.demo_service === 'Print Spooler' ? 'the print service' : 'a service'}</button><button class="btn soft" data-demo="disk">Fill temp with 300 MB</button><button class="btn soft" data-demo="load">Start a runaway task</button><button class="btn soft" data-demo="outage">${S.outage ? 'Remove' : 'Show'} sample outage</button></div>
-        <p class="demo-msg ${ui.demoErr ? 'err' : ''}" role="status">${esc(ui.demoMsg)}</p></div>` : '';
+  // ---------- messages ----------
+  function weekBlock() {
+    if (!S.settings.weekly) return '';
+    const open = S.tickets.filter((t) => !['resolved', 'closed', 'cancelled'].includes(t.status)).length;
+    return `<div class="weekly"><b style="font-size:17px;font-weight:800">Your computer this week</b><div class="stats"><div><b>${S.fixed_week}</b><small>fixed for you</small></div><div><b>${open}</b><small>open requests</small></div><div><b>${S.uptime_days}</b><small>days since restart</small></div></div></div>`;
+  }
+  function messageList() {
     const btn = (calm) => (a, i) => `<button class="btn ${i ? 'secondary' : calm ? 'soft' : 'primary'}" data-do="${esc(a.do)}" data-arg="${esc(a.arg)}">${esc(a.label)}</button>`;
-    const list = S.toasts.map((t) => {
+    return S.toasts.map((t) => {
       const good = t.kind === 'ok', icon = I[t.icon] || I.check;
       return `<div class="toast"><span class="ic" style="background:${good ? '#E7F6EE' : '#FEF3C7'}">${icon(good ? '#15803D' : '#B45309')}</span><div style="flex:1;min-width:0"><b>${esc(t.title)}</b><p>${esc(t.text)}</p><div class="actions">${(t.actions || []).map(btn(good)).join('')}</div><small class="sub" style="font-size:11.5px">${when(t.at)}</small></div><button class="icon-btn" style="width:32px;height:32px;flex-shrink:0" aria-label="Hide: ${esc(t.title)}" data-dismiss="${esc(t.key)}">${I.close('#5B6075')}</button></div>`;
-    }).join('');
-    const open = S.tickets.filter((t) => !['resolved', 'closed', 'cancelled'].includes(t.status)).length;
-    const week = S.settings.weekly ? `<h2>THIS WEEK</h2><div class="weekly"><b style="font-size:17px;font-weight:800">Your computer this week</b><div class="stats"><div><b>${S.fixed_week}</b><small>fixed for you</small></div><div><b>${open}</b><small>open requests</small></div><div><b>${S.uptime_days}</b><small>days since restart</small></div></div></div>` : '';
-    return `${demo}<h2>MESSAGES</h2>${list || '<div class="toast" style="box-shadow:none;background:#F1F2F7"><div style="font-size:13px;color:#4B5068">Nothing needs you right now.</div></div>'}${week}`;
+    }).join('') || '<div class="card sub">Nothing needs you right now.</div>';
+  }
+  // Only the demo has a panel beside the app.
+  function notesHTML() {
+    return S.demo ? `<h2>DEMO CONTROLS</h2><div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:13px;line-height:1.5">Each button causes a real, harmless problem on this computer. ZeroWait then finds it and fixes it.</div>
+        <div class="demo-grid"><button class="btn soft" data-demo="service">Stop ${S.demo_service === 'Print Spooler' ? 'the print service' : 'a service'}</button><button class="btn soft" data-demo="disk">Fill temp with 300 MB</button><button class="btn soft" data-demo="load">Start a runaway task</button><button class="btn soft" data-demo="outage">${S.outage ? 'Remove' : 'Show'} sample outage</button></div>
+        <p class="demo-msg ${ui.demoErr ? 'err' : ''}" role="status">${esc(ui.demoMsg)}</p></div><h2>MESSAGES</h2>${messageList()}` : '';
   }
 
   // ---------- render ----------
@@ -394,16 +427,28 @@
   // Replaces a panel and puts the keyboard focus back on the same control.
   function swap(box, html) {
     const a = document.activeElement;
-    let sel = '';
+    let sel = '', nth = 0;
     if (box.contains(a)) {
       const at = ['data-go', 'data-act', 'data-do', 'data-demo', 'data-undo', 'data-purge', 'data-install', 'data-order', 'data-restart', 'data-dismiss', 'data-setting'].find((n) => a.hasAttribute(n));
-      if (at) sel = `[${at}="${CSS.escape(a.getAttribute(at))}"]`;
+      if (at) { sel = `[${at}="${CSS.escape(a.getAttribute(at))}"]`; nth = [...box.querySelectorAll(sel)].indexOf(a); } // two buttons can lead to the same place
     }
     const open = [...box.querySelectorAll('details')].map((d) => d.open);
     box.innerHTML = html;
     box.querySelectorAll('details').forEach((d, i) => { d.open = !!open[i]; });
-    if (sel) { const el = box.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
+    if (sel) { const all = box.querySelectorAll(sel), el = all[nth] || all[0]; if (el) el.focus({ preventScroll: true }); }
   }
+  // Home must fit without scrolling, so it closes up step by step until it does.
+  function fit() {
+    const win = document.querySelector('.window');
+    win.classList.remove('snug', 'tight', 'tiny');
+    if (ui.screen !== 'home') return;
+    for (const step of ['snug', 'tight', 'tiny']) {
+      if (content.scrollHeight <= content.clientHeight) return;
+      win.classList.add(step);
+    }
+  }
+  window.addEventListener('resize', fit);
+  document.fonts.ready.then(fit);
   let shown = '', shownNotes = '';
   function render(force) {
     if (!S) return;
@@ -421,10 +466,14 @@
       content.dataset.ready = '1';
     }
     tickPerf();
+    fit();
     nav.querySelectorAll('button').forEach((b) => { if (b.dataset.go === (TAB[ui.screen] || 'home')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const n = notesHTML();
     if (n !== shownNotes) { swap(notes, n); shownNotes = n; }
-    const h = new Date().getHours(), name = (S.info.full_name || S.info.user || '').trim().split(/\s+/)[0];
+    document.body.classList.toggle('demo', S.demo);
+    $('badge').hidden = !S.toasts.length; $('badge').textContent = S.toasts.length;
+    $('bell').setAttribute('aria-label', S.toasts.length ? plural(S.toasts.length, 'message', 'messages') : 'Messages');
+    const h = new Date().getHours(), name = firstName();
     $('greeting').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (name ? ', ' + name : '');
   }
 

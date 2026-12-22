@@ -435,10 +435,10 @@ func (m *mac) Restart(ctx context.Context) error {
 
 func (m *mac) OpenURL(url string) error { return exec.Command("/usr/bin/open", url).Run() }
 
-func (m *mac) OpenApp(url string) error {
+func (m *mac) OpenApp(url string, width int) error {
 	for _, app := range []string{"/Applications/Google Chrome.app", "/Applications/Microsoft Edge.app"} {
 		if _, err := os.Stat(app); err == nil {
-			return exec.Command("/usr/bin/open", "-na", app, "--args", "--app="+url, "--window-size=1000,900").Run()
+			return exec.Command("/usr/bin/open", "-na", app, "--args", "--app="+url, fmt.Sprintf("--window-size=%d,900", width)).Run()
 		}
 	}
 	return m.OpenURL(url)

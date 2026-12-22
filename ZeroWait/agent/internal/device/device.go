@@ -149,7 +149,7 @@ type Platform interface {
 	StateDir() (string, error)
 	Restart(ctx context.Context) error
 	OpenURL(url string) error
-	OpenApp(url string) error // opens the ZeroWait window
+	OpenApp(url string, width int) error // opens the ZeroWait window
 
 	// PackageID picks the package this platform installs, or "" when it cannot install the app.
 	PackageID(winget, brew string) string

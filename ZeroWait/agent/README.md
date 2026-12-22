@@ -14,6 +14,8 @@ Get the zip for your computer, or build both with `./build.sh` (needs Go and `zi
 
 The build is not signed yet, so both systems show a warning the first time. The `READ ME FIRST.txt` in each zip says what to choose. **Windows 11 computers with Smart App Control on will not run it at all**, so check that first ([how](#on-a-company-laptop-or-without-administrator-rights)).
 
+Start it with those files to get the demo controls. Opening `zerowait.exe` on its own runs the normal app: a phone-sized window without the controls, where the bell opens your messages.
+
 ### A five-minute demo
 
 | Show | Do this | What happens |
