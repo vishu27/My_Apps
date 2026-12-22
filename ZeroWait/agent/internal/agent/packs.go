@@ -232,8 +232,18 @@ func (e *Engine) diskPack(id string) pack {
 	}
 }
 
-// reach asks a site for any answer at all. It uses the computer's own proxy when there is one.
+// reach asks a site for any answer at all, and asks once more before it reports a problem.
 func (e *Engine) reach(ctx context.Context, site string) (*http.Response, error) {
+	res, err := e.reachOnce(ctx, site)
+	var cert *tls.CertificateVerificationError
+	if err != nil && !errors.As(err, &cert) && ctx.Err() == nil {
+		res, err = e.reachOnce(ctx, site)
+	}
+	return res, err
+}
+
+// reachOnce uses the computer's own proxy when there is one.
+func (e *Engine) reachOnce(ctx context.Context, site string) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	tr := &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, DisableKeepAlives: true}

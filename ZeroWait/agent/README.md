@@ -28,6 +28,15 @@ The build is not signed yet, so both systems show a warning the first time. The 
 
 The demo faults are real but harmless. They only use things that ZeroWait made or can start again, and they are cleaned up when you close it. **Show sample outage** is the one simulated item, and it is labelled Sample.
 
+### On a company laptop, or without administrator rights
+
+Ask IT before you run it. ZeroWait makes real changes, and many companies block programs they have not approved.
+
+- **No administrator rights on Windows:** double-click `Start demo (no admin).cmd`. The temp folder, runaway task, live data, protection and requests all work. Stopping the print service does not, so skip that step.
+- **"Windows protected your PC" (SmartScreen):** choose More info, then Run anyway. It appears because the build is not signed. If there is no Run anyway button, IT has blocked unknown programs.
+- **Blocked by antivirus or "blocked by your administrator":** stop there. Do not turn protection off. Ask IT to allow the file, or use a computer that IT does not manage.
+- **Try it before the audience arrives.** Run the whole demo once on the same computer and network.
+
 ## What is real today
 
 | Issue | Windows | macOS |

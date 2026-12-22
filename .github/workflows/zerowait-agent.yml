@@ -57,8 +57,7 @@ jobs:
         run: ./tests/limited-user.ps1
       - name: Windows cleans up when stopped
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        shell: pwsh
-        run: ./tests/stop.ps1
+        run: ZW_STOP_TEST="$(cygpath -w "$PWD/zerowait.exe")" go test -count=1 -v -run TestStopCleansUp .
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
