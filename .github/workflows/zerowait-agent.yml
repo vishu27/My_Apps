@@ -1,0 +1,65 @@
+name: ZeroWait agent
+
+on:
+  push:
+    paths: ['ZeroWait/agent/**', '.github/workflows/zerowait-agent.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zerowait-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: ZeroWait/agent
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ZeroWait/agent/go.mod
+          cache-dependency-path: ZeroWait/agent/go.sum
+      - name: Unit tests
+        run: go vet ./... && go test ./...
+      - name: Build
+        run: go build -o zerowait.exe .
+      - name: What the agent reads on this computer
+        run: ./zerowait.exe check
+      - name: Install browsers
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP" playwright@1
+          cd "$RUNNER_TEMP" && npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium firefox webkit
+      - name: Demo in Chrome
+        run: NODE_PATH="$RUNNER_TEMP/node_modules" node tests/e2e.js ./zerowait.exe chromium shots
+        env:
+          ZW_INSTALL: '1'
+      - name: Demo in Firefox
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$RUNNER_TEMP/node_modules" node tests/e2e.js ./zerowait.exe firefox shots
+      - name: Demo in WebKit (Safari)
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$RUNNER_TEMP/node_modules" node tests/e2e.js ./zerowait.exe webkit shots
+      - name: Windows without administrator rights
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        run: ./tests/limited-user.ps1
+      - name: Windows cleans up when stopped
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: ZW_STOP_TEST="$(cygpath -w "$PWD/zerowait.exe")" go test -count=1 -v -run TestStopCleansUp .
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: ZeroWait/agent/shots

@@ -2,12 +2,13 @@
 
 ZeroWait is designed to cut service desk tickets by about 44%. It fixes common laptop problems before users notice them, walks users through the few problems that need them, and opens a pre-filled ticket in any ITSM tool only when both of those fail.
 
-This folder holds the design stage of the app: the full specification and a clickable prototype of the desktop app. The endpoint agent itself has not been built yet. The rollout plan in the spec describes how to build it.
+This folder holds the full specification, a clickable prototype, and a [working agent for Windows and macOS](agent/) that you can demo on a real computer. The rollout plan in the spec describes how to take it to a whole company.
 
 ## What's here
 
 | Path | What it is |
 | --- | --- |
+| [`agent/`](agent) | The real agent: live device data, real fixes with undo, requests for IT, and demo controls that cause real, harmless faults |
 | [`docs/SPEC.md`](docs/SPEC.md) | The architecture and implementation specification: endpoint agent, remediation rules for all 21 issue types, the outage banner and smart search, early warnings, safety controls, security and patch checks, Wi-Fi and VPN credential expiry, self-help flows, the ITSM connector layer, metrics, privacy, deployment and a phased rollout |
 | [`docs/images/`](docs/images) | Architecture, resolution flow and rollout roadmap diagrams |
 | [`prototype/index.html`](prototype/index.html) | A clickable prototype of the desktop app in a single file, with no build step |
