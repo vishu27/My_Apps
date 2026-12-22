@@ -1,0 +1,11 @@
+ZeroWait demo for Mac (Apple silicon and Intel)
+
+1. Unzip this folder in Downloads.
+2. Open Terminal and paste this line:
+
+   cd ~/Downloads/ZeroWait-Mac && xattr -dr com.apple.quarantine . && ./zerowait --demo
+
+   The middle part tells macOS that you trust this folder. It is needed because this
+   demo build is not signed by Apple yet.
+3. The ZeroWait window opens. Use the Demo controls on the right.
+4. To stop, press Ctrl+C in Terminal.

@@ -1,0 +1,11 @@
+ZeroWait demo for Windows
+
+1. Unzip this folder. Do not run it from inside the zip.
+2. Double-click "Start demo.cmd" and choose Yes when Windows asks for permission.
+   If Windows shows "Windows protected your PC", choose More info, then Run anyway.
+   It appears because this demo build is not signed yet.
+3. The ZeroWait window opens. Use the Demo controls on the right.
+4. To stop, close the black window. ZeroWait starts the print service again if needed.
+
+Without administrator rights: double-click zerowait.exe. It shows live information and
+turns fixes that need an administrator into requests.
