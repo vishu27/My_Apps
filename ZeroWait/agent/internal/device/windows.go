@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
@@ -668,12 +669,12 @@ func (w *win) OpenURL(url string) error {
 	return exec.Command(system32("rundll32.exe"), "url.dll,FileProtocolHandler", url).Start()
 }
 
-func (w *win) OpenApp(url string) error {
+func (w *win) OpenApp(url string, width int) error {
 	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
 		for _, rel := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
 			if exe := filepath.Join(base, rel); base != "" {
 				if _, err := os.Stat(exe); err == nil {
-					return exec.Command(exe, "--app="+url, "--window-size=1000,900").Start()
+					return exec.Command(exe, "--app="+url, fmt.Sprintf("--window-size=%d,900", width)).Start()
 				}
 			}
 		}

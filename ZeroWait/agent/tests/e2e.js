@@ -9,6 +9,68 @@ const results = [];
 const ok = (name, pass, note) => { results.push(pass); console.log((pass ? 'PASS ' : 'FAIL ') + name + (pass || note === undefined ? '' : ' -> ' + note)); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Everything on Home must be on screen, with no scrolling and no words cut off. Only a long network name may be shortened.
+async function layout(page, name, sizes) {
+  const wrong = [];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height }); await sleep(250);
+    const bad = await page.evaluate(() => {
+      const out = [], c = document.getElementById('content'), d = document.scrollingElement;
+      if (c.scrollHeight > c.clientHeight + 1) out.push('Home scrolls by ' + (c.scrollHeight - c.clientHeight));
+      if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth) out.push('page scrolls');
+      if (document.getElementById('nav').getBoundingClientRect().bottom > innerHeight + 1) out.push('tabs are off screen');
+      c.querySelectorAll('.tile, .info b, .info small, .banner b, .pill, .btn, .meter-val, .restart-row .txt').forEach((e) => { if (e.id !== 'wifi-ssid' && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push('cut off: ' + e.textContent); });
+      return out;
+    });
+    if (bad.length) wrong.push(`${width}x${height}: ${bad.join(', ')}`);
+  }
+  ok(`Home fits (${name})`, !wrong.length, wrong.join(' | '));
+}
+
+// The same window without demo controls, with states that this computer may not be in.
+async function homeStates(browser, main, shots) {
+  const context = await browser.newContext({ viewport: { width: 484, height: 860 }, deviceScaleFactor: 2, storageState: await main.context().storageState() });
+  const page = await context.newPage(), problems = []; page.on('pageerror', (e) => problems.push(e.message));
+  let change = {};
+  await page.route('**/api/state', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...await r.json(), demo: false, toasts: [], outage: null, ...change } }); });
+  const sizes = [[484, 860], [484, 720], [484, 610], [1000, 860], [1400, 640]];
+  const now = Date.now(), hour = 3600e3, series = (n) => Array.from({ length: 30 }, (_, i) => n + (i % 7));
+  const states = {
+    healthy: { info: { hostname: 'PC', os_name: 'Windows 11', user: 'ISS', full_name: 'ISS' }, posture: [{ id: 'av', name: 'Antivirus', level: 'ok', pill: 'On', detail: '' }], health: [], checked: new Date(now - 2 * 60e3), reboot: { pending: false }, restart_at: null, uptime_days: 8, fixed_week: 3, disk: { free: 404 * 2 ** 30, total: 900 * 2 ** 30 }, disk_low: false,
+      perf: { cpu: series(11), ram: series(60), ram_used: 19.3, ram_total: 23, top: 'Microsoft Edge' }, wifi: { state: 'wifi', ssid: 'Airtel_visw_1372', signal: 4 }, password: { known: true, never: true } },
+    busy: { info: { hostname: 'PC', os_name: 'Windows 11', user: 'x', full_name: 'Priya Sharma' }, posture: [{ id: 'enc', name: 'Disk encryption', level: 'bad', pill: 'Off', detail: '' }, { id: 'fw', name: 'Firewall', level: 'warn', pill: 'Check', detail: '' }], health: [], checked: new Date(now - 26 * hour), reboot: { pending: true, reason: 'Windows Update' }, restart_at: null, uptime_days: 31, fixed_week: 1, disk: { free: 1023.9 * 2 ** 30, total: 2048 * 2 ** 30 }, disk_low: false,
+      perf: { cpu: series(80), ram: series(91), ram_used: 119.3, ram_total: 128, top: 'A program with a very long name that goes on.exe' }, wifi: { state: 'wifi', ssid: 'A very long guest network name!', signal: 2, band: '5 GHz', vpn: true }, password: { known: true, expires: new Date(now + 77 * hour) },
+      outage: { title: 'Email is slow for everyone right now', text: 'IT is on it. Next update at 2:30 PM.', sample: true }, toasts: [{ key: 'restart', kind: 'ask', icon: 'restart', title: 'A restart will finish an update', text: 'Pick a time.', at: new Date(now), actions: [{ label: 'Choose a time', do: 'go', arg: 'restart' }] }] }
+  };
+  for (const [name, data] of Object.entries(states)) {
+    change = data;
+    await page.setViewportSize({ width: 484, height: 860 });
+    await page.goto(new URL('/', main.url()).href); await page.waitForSelector('#perf'); await page.waitForTimeout(700);
+    if (shots) { await page.screenshot({ path: `${shots}-home-${name}.png` }); await page.setViewportSize({ width: 484, height: 610 }); await page.waitForTimeout(300); await page.screenshot({ path: `${shots}-home-${name}-short.png` }); }
+    await layout(page, name, name === 'busy' ? sizes.filter(([, h]) => h > 640) : sizes);
+    const hello = await page.textContent('#greeting');
+    ok(`greeting (${name})`, name === 'busy' ? hello.endsWith(', Priya') : /^Good \w+$/.test(hello), hello);
+  }
+  await page.setViewportSize({ width: 484, height: 860 });
+  await page.focus('.tile[data-go="pwd"]'); change = { ...states.busy, fixed_week: 2, toasts: [] }; await page.waitForTimeout(2600);
+  ok('live updates keep the keyboard on the same tile', await page.evaluate(() => document.activeElement.matches('.tile[data-go="pwd"]')) && (await page.innerText('.home .banner')).includes('2 fixes'));
+  change = states.busy; await page.waitForTimeout(2600);
+  ok('a message that needs an answer is on Home', (await page.innerText('.home .banner')).includes('A restart will finish an update') && await page.textContent('#badge') === '1');
+  await page.click('#bell'); await page.click('#content [data-do="go"]');
+  ok('its button opens the restart times', await page.locator('#content [data-restart]').count() >= 2);
+  let sent; await page.route('**/api/restart', async (route) => { sent = route.request().postDataJSON(); await route.fulfill({ json: {} }); });
+  await page.locator('#content [data-restart]').first().click(); await page.waitForTimeout(400);
+  ok('a restart time is sent to the agent', sent && new Date(sent.at) > new Date(), JSON.stringify(sent));
+  change = { ...states.healthy, demo: true };
+  await page.waitForTimeout(2600); await page.click('#bell');
+  ok('a narrow demo window still has the demo controls', await page.locator('#content [data-demo]').count() === 4);
+  change = states.healthy;
+  await page.click('#nav [data-go="activity"]'); await page.waitForTimeout(2500);
+  ok('the weekly summary is on Activity', (await page.innerText('.weekly')).includes('days since restart'));
+  ok('no errors in the normal window', !problems.length, problems.join('; '));
+  await context.close();
+}
+
 (async () => {
   const agent = spawn(path.resolve(exe), ['--demo', '--no-open', '--port', '0', '--state', state]);
   let log = '';
@@ -50,7 +112,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('old temporary files are set aside', a && a.result === 'fixed' && !!a.batch, JSON.stringify(a));
     await page.waitForSelector('[data-do="undo"]');
     await shot('home');
-    ok('no page scrolling on Home', await page.evaluate(() => { const c = document.getElementById('content'); return c.scrollHeight <= c.clientHeight + 1; }));
+    const names = (await page.locator('.tiles .tile').allInnerTexts()).map((x) => x.trim()).join(', ');
+    ok('the six main tiles are there', names === 'Reset password, Unlock account, Fix printer, Free up space, Get an app, Talk to IT', names);
+    await layout(page, 'demo window', [[1000, 860], [1000, 720], [1000, 600]]);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await homeStates(browser, page, shots && path.join(shots, `${process.platform}-${browserName}`));
     await page.click('[data-go="settings"]');
     await page.click('[data-setting="auto_fix"]'); // otherwise the agent clears the restored files again at once
     await until((x) => !x.settings.auto_fix, 10000);
@@ -109,6 +175,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await shot('requests');
 
     // The password screens say which page they will open.
+    await page.click('#nav [data-go="home"]');
+    await page.click('.tile[data-go="pwd"]');
+    ok('reset password names the page it opens', (await page.innerText('#content')).includes('Opens ' + (await api()).sites.password));
     await page.click('#nav [data-go="home"]');
     await page.click('#content [data-go="unlock"]');
     ok('unlock names the page it opens', (await page.innerText('#content')).includes('Opens ' + (await api()).sites.password));

@@ -12,7 +12,9 @@ Get the zip for your computer, or build both with `./build.sh` (needs Go and `zi
 - **Mac:** unzip it in Downloads, then run this in Terminal:
   `cd ~/Downloads/ZeroWait-Mac && xattr -dr com.apple.quarantine . && ./zerowait --demo`
 
-The build is not signed yet, so both systems show a warning the first time. The `READ ME FIRST.txt` in each zip says what to choose.
+The build is not signed yet, so both systems show a warning the first time. The `READ ME FIRST.txt` in each zip says what to choose. **Windows 11 computers with Smart App Control on will not run it at all**, so check that first ([how](#on-a-company-laptop-or-without-administrator-rights)).
+
+Start it with those files to get the demo controls. Opening `zerowait.exe` on its own runs the normal app: a phone-sized window without the controls, where the bell opens your messages.
 
 ### A five-minute demo
 
@@ -34,6 +36,7 @@ Ask IT before you run it. ZeroWait makes real changes, and many companies block 
 
 - **No administrator rights on Windows:** double-click `Start demo (no admin).cmd`. The temp folder, runaway task, live data, protection and requests all work. Stopping the print service does not, so skip that step.
 - **"Windows protected your PC" (SmartScreen):** choose More info, then Run anyway. It appears because the build is not signed. If there is no Run anyway button, IT has blocked unknown programs.
+- **"Smart App Control blocked an app that may be unsafe":** this computer cannot run the demo. This is not SmartScreen: there is no Run anyway button, and Microsoft offers [no exception for a single app](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003). Use another computer, or wait for a signed build. Turning Smart App Control off lowers protection for the whole computer, so that is a decision for its owner, or for IT on a company laptop. To check beforehand, open Windows Security, App & browser control, Smart App Control.
 - **Blocked by antivirus or "blocked by your administrator":** stop there. Do not turn protection off. Ask IT to allow the file, or use a computer that IT does not manage.
 - **Try it before the audience arrives.** Run the whole demo once on the same computer and network.
 

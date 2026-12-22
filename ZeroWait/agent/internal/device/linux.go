@@ -133,7 +133,7 @@ func (l *lin) StartOneDrive(context.Context) error       { return ErrUnsupported
 func (l *lin) TempDirs() []string                        { return []string{os.TempDir()} }
 func (l *lin) Restart(context.Context) error             { return ErrUnsupported }
 func (l *lin) OpenURL(string) error                      { return ErrUnsupported }
-func (l *lin) OpenApp(string) error                      { return ErrUnsupported }
+func (l *lin) OpenApp(string, int) error                 { return ErrUnsupported }
 func (l *lin) PackageID(string, string) string           { return "" }
 func (l *lin) Installed(context.Context, string) bool    { return false }
 func (l *lin) Install(context.Context, string) error     { return ErrUnsupported }

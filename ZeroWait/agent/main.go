@@ -146,7 +146,11 @@ func start(ctx context.Context, args []string, demo bool, port int, noOpen bool,
 	}
 	fmt.Printf("Window:  %s\nLog:     %s\nKeep this open. Press Ctrl+C or close it to stop ZeroWait.\n\n", link, filepath.Join(dir, "audit.jsonl"))
 	if !noOpen {
-		if err := dev.OpenApp(link); err != nil {
+		width := 500
+		if demo {
+			width = 1000 // the demo controls sit beside the app
+		}
+		if err := dev.OpenApp(link, width); err != nil {
 			lg.Printf("could not open the window (%v). Copy the link above into your browser.", err)
 		}
 	}
