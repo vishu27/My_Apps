@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -126,36 +127,45 @@ type PerfView struct {
 }
 
 type View struct {
-	Info      device.Info     `json:"info"`
-	Demo      bool            `json:"demo"`
-	Observe   bool            `json:"observe"`
-	Connector string          `json:"connector"`
-	Perf      PerfView        `json:"perf"`
-	Disk      device.Disk     `json:"disk"`
-	DiskLow   bool            `json:"disk_low"`
-	Wifi      device.Wifi     `json:"wifi"`
-	Password  device.Password `json:"password"`
-	Reboot    device.Reboot   `json:"reboot"`
-	Uptime    int             `json:"uptime_days"`
-	RestartAt *time.Time      `json:"restart_at"`
-	Posture   []device.Check  `json:"posture"`
-	Health    []device.Check  `json:"health"`
-	Checked   *time.Time      `json:"checked"`
-	Checking  bool            `json:"checking"`
-	Activity  []Outcome       `json:"activity"`
-	FixedWeek int             `json:"fixed_week"`
-	Tickets   []Ticket        `json:"tickets"`
-	Toasts    []Toast         `json:"toasts"`
-	Settings  Settings        `json:"settings"`
-	Apps      []App           `json:"apps"`
-	Outage    *Outage         `json:"outage"`
-	AuditOK   bool            `json:"audit_ok"`
-	DemoName  string          `json:"demo_service"`
-	Busy      []string        `json:"busy"`
+	Info      device.Info       `json:"info"`
+	Demo      bool              `json:"demo"`
+	Observe   bool              `json:"observe"`
+	Connector string            `json:"connector"`
+	Perf      PerfView          `json:"perf"`
+	Disk      device.Disk       `json:"disk"`
+	DiskLow   bool              `json:"disk_low"`
+	Wifi      device.Wifi       `json:"wifi"`
+	Password  device.Password   `json:"password"`
+	Sites     map[string]string `json:"sites"` // host of each sign-in page
+	Reboot    device.Reboot     `json:"reboot"`
+	Uptime    int               `json:"uptime_days"`
+	RestartAt *time.Time        `json:"restart_at"`
+	Posture   []device.Check    `json:"posture"`
+	Health    []device.Check    `json:"health"`
+	Checked   *time.Time        `json:"checked"`
+	Checking  bool              `json:"checking"`
+	Activity  []Outcome         `json:"activity"`
+	FixedWeek int               `json:"fixed_week"`
+	Tickets   []Ticket          `json:"tickets"`
+	Toasts    []Toast           `json:"toasts"`
+	Settings  Settings          `json:"settings"`
+	Apps      []App             `json:"apps"`
+	Outage    *Outage           `json:"outage"`
+	AuditOK   bool              `json:"audit_ok"`
+	DemoName  string            `json:"demo_service"`
+	Busy      []string          `json:"busy"`
 }
 
 // list copies a slice and is never null in JSON.
 func list[T any](in []T) []T { return append([]T{}, in...) }
+
+func host(s string) string {
+	u, err := url.Parse(s)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
 
 func quiet(now time.Time) bool { return now.Hour() >= 19 || now.Hour() < 8 }
 
@@ -165,7 +175,7 @@ func (e *Engine) View() View {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.seen = time.Now()
-	v := View{Info: info, Demo: e.demo, Observe: e.cfg.Observe, Connector: e.conn.Name(), Disk: e.disk, DiskLow: low(e.disk), Wifi: e.wifi, Password: e.password,
+	v := View{Info: info, Demo: e.demo, Observe: e.cfg.Observe, Connector: e.conn.Name(), Disk: e.disk, DiskLow: low(e.disk), Wifi: e.wifi, Password: e.password, Sites: map[string]string{"password": host(e.cfg.PasswordURL), "mfa": host(e.cfg.MFAURL)},
 		Reboot: e.reboot, Uptime: int(e.uptime.Hours() / 24), RestartAt: e.st.RestartAt, Posture: list(e.posture), Health: list(e.health),
 		Checking: e.checking, Activity: list(e.st.Activity[:min(len(e.st.Activity), 50)]), Tickets: list(e.st.Tickets), Settings: e.st.Settings,
 		AuditOK: e.auditErr == nil, Toasts: []Toast{}, Busy: []string{}, Perf: PerfView{CPU: []int{}, RAM: []int{}}}

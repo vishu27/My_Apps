@@ -56,9 +56,19 @@ Ask IT before you run it. ZeroWait makes real changes, and many companies block 
 
 When a value cannot be read, the app says so. It never fills in a made-up one.
 
+## Set your password page
+
+**Reset password** and **Unlock account** open the address in `password_url`. Put a `config.json` next to the program:
+
+```json
+{ "password_url": "https://selfservice.example.com/" }
+```
+
+Without one, ZeroWait opens Microsoft's page. To ship the same settings in both zips, save the file as `packaging/config.json` before you run `./build.sh`. Git ignores it, so company addresses stay out of the repository.
+
 ## Connect a ticket tool
 
-Requests stay on the computer until a tool is connected. Put `config.json` in the ZeroWait folder (`%LOCALAPPDATA%\ZeroWait` or `~/Library/Application Support/ZeroWait`):
+Requests stay on the computer until a tool is connected. Use the same `config.json`, or one in the ZeroWait folder for a single computer (`%LOCALAPPDATA%\ZeroWait` or `~/Library/Application Support/ZeroWait`):
 
 ```json
 {

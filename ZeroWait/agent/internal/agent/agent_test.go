@@ -29,7 +29,10 @@ type fake struct {
 	restarts int
 	temp     string
 	av       string
+	opened   string
 }
+
+func (f *fake) OpenURL(u string) error { f.opened = u; return nil }
 
 func (f *fake) Info(context.Context) device.Info {
 	return device.Info{Hostname: "PC1", User: "alex", OS: "test", OSName: "Test OS", Serial: "SER1"}
@@ -416,5 +419,28 @@ func TestAntivirusAndSoftware(t *testing.T) {
 	}
 	if _, err := e.Install(context.Background(), "malware"); err == nil {
 		t.Error("an app outside the catalog was accepted")
+	}
+}
+
+func TestPasswordPageIsASetting(t *testing.T) {
+	e, f := setup(t, `{"password_url":"https://selfservice.example.com/authorization.do"}`)
+	if err := e.Open("password"); err != nil || f.opened != "https://selfservice.example.com/authorization.do" {
+		t.Errorf("opened %q %v", f.opened, err)
+	}
+	if v := e.View(); v.Sites["password"] != "selfservice.example.com" || v.Sites["mfa"] != "aka.ms" {
+		t.Errorf("%v", v.Sites)
+	}
+	if err := e.Open("https://evil.example"); err == nil {
+		t.Error("an address from the window was opened")
+	}
+	company, computer := t.TempDir(), t.TempDir()
+	_ = os.WriteFile(filepath.Join(company, "config.json"), []byte(`{"password_url":"https://a.example","mfa_url":"https://m.example"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(computer, "config.json"), []byte(`{"password_url":"https://b.example"}`), 0o600)
+	if c, err := loadConfig("test", company, computer); err != nil || c.PasswordURL != "https://b.example" || c.MFAURL != "https://m.example" {
+		t.Errorf("%+v %v", c, err)
+	}
+	_ = os.WriteFile(filepath.Join(computer, "config.json"), []byte(`{"password_url":"http://b.example"}`), 0o600)
+	if _, err := loadConfig("test", company, computer); err == nil {
+		t.Error("a page without https was accepted")
 	}
 }

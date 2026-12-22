@@ -70,8 +70,8 @@
     av: 'Checking your microphone, speakers and camera', browser: 'Checking secure sites', slow: 'Looking at what is using your computer', antivirus: 'Checking your antivirus'
   };
   const IDENTITY = {
-    reset: ['Reset your password', 'password', 'You choose the new password on your company sign-in page. It asks you to prove who you are first.'],
-    unlock: ['Unlock your account', 'password', 'The same secure page can unlock your account. Choose "I know my password, but still can\'t sign in".'],
+    reset: ['Reset your password', 'password', 'You choose the new password on your company self-service page. It asks you to prove who you are first.'],
+    unlock: ['Unlock your account', 'password', 'You unlock it on your company self-service page. It asks you to prove who you are first.'],
     mfa: ['Set up your authenticator', 'mfa', 'Sign in on the secure page with a method that still works, then add your new phone and remove the old one.']
   };
   const PERIPHERALS = ['Wireless mouse', 'Keyboard', 'Headset with microphone', 'Laptop charger', 'Replacement battery', 'HD webcam', 'Docking station', 'Second monitor'];
@@ -265,11 +265,12 @@
     },
 
     pwd: () => {
-      const [head, , body] = IDENTITY[ui.flow];
+      const [head, page, body] = IDENTITY[ui.flow];
       return `${back()}
       <div class="card" style="border-radius:18px;padding:22px 18px;display:flex;flex-direction:column;gap:14px">
         <h1 class="h1" tabindex="-1">${head}</h1>
         <div style="font-size:14px;color:#5B6075;line-height:1.5">${body}</div>
+        <div style="font-size:13px;font-weight:600;overflow-wrap:anywhere">Opens ${esc(S.sites[page])}</div>
         ${ui.opened ? '<div class="note-ok">The secure page is open in your browser. Finish there, then lock this computer and sign in again.</div>' : ''}
         <button class="btn primary" style="min-height:48px;font-size:14.5px" data-act="open-identity">${ui.opened ? 'Open it again' : 'Open the secure page'}</button>
       </div>

@@ -116,7 +116,11 @@ func New(dev device.Platform, dir string, demo bool, lg *log.Logger) (*Engine, e
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	cfg, err := loadConfig(dir, dev.Info(context.Background()).OS)
+	dirs := []string{dir}
+	if exe, err := os.Executable(); err == nil {
+		dirs = []string{filepath.Dir(exe), dir}
+	}
+	cfg, err := loadConfig(dev.Info(context.Background()).OS, dirs...)
 	if err != nil {
 		return nil, err
 	}

@@ -108,6 +108,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('request is saved with the words the user typed', true);
     await shot('requests');
 
+    // The password screens say which page they will open.
+    await page.click('#nav [data-go="home"]');
+    await page.click('#content [data-go="unlock"]');
+    ok('unlock names the page it opens', (await page.innerText('#content')).includes('Opens ' + (await api()).sites.password));
+    await shot('unlock');
+
     // Protection.
     await page.click('[data-go="prot"]');
     s = await until((x) => !!x.checked, 240000);

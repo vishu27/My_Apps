@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 )
 
-// Config is read once from config.json in the state folder. Every field is optional.
+// Config is read once. A config.json next to the program holds the company's settings, and one in
+// the state folder can change them for this computer. Every field is optional.
 type Config struct {
 	Connector struct {
 		Type string `json:"type"` // local, webhook or servicenow
@@ -28,16 +30,25 @@ type Config struct {
 	Disabled      []string `json:"disabled_fixes"`
 }
 
-func loadConfig(dir, goos string) (Config, error) {
+func loadConfig(goos string, dirs ...string) (Config, error) {
 	var c Config
-	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
-	if err == nil {
-		err = json.Unmarshal(b, &c)
-	} else if errors.Is(err, fs.ErrNotExist) {
-		err = nil
+	for _, dir := range dirs {
+		p := filepath.Join(dir, "config.json")
+		b, err := os.ReadFile(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err == nil {
+			err = json.Unmarshal(b, &c)
+		}
+		if err != nil {
+			return c, fmt.Errorf("%s: %w", p, err)
+		}
 	}
-	if err != nil {
-		return c, fmt.Errorf("config.json: %w", err)
+	for name, u := range map[string]string{"password_url": c.PasswordURL, "mfa_url": c.MFAURL} {
+		if p, err := url.Parse(u); u != "" && (err != nil || p.Scheme != "https" || p.Host == "") {
+			return c, fmt.Errorf("config.json: %s must be a full https:// address", name)
+		}
 	}
 	if c.PasswordURL == "" {
 		c.PasswordURL = "https://aka.ms/sspr"

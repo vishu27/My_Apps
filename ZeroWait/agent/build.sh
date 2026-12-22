@@ -14,6 +14,8 @@ go run github.com/randall77/makefat@7ddd0e42c8442593c87c1705a5545099604008e5 dis
 chmod +x dist/ZeroWait-Mac/zerowait
 cp packaging/windows/* dist/ZeroWait-Windows/
 cp packaging/mac/* dist/ZeroWait-Mac/
+# Company settings, such as the password page. This file is not in the repository.
+if [ -f packaging/config.json ]; then cp packaging/config.json dist/ZeroWait-Windows/; cp packaging/config.json dist/ZeroWait-Mac/; fi
 rm -r dist/tmp
 (cd dist && zip -qr ZeroWait-Windows.zip ZeroWait-Windows && zip -qr ZeroWait-Mac.zip ZeroWait-Mac)
 ls -lh dist/*.zip
