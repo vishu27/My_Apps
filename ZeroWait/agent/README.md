@@ -1,0 +1,95 @@
+# ZeroWait agent
+
+The real ZeroWait app for Windows and macOS. It is one small program with nothing to install. It reads live data from the computer, repairs common problems by itself, and saves a ready-made request for IT when it cannot.
+
+This is a demo build. It is good enough to show on a real computer, and it is not ready to roll out to a whole company. [What is still missing](#not-in-this-build) lists the gaps.
+
+## Run the demo
+
+Get the zip for your computer, or build both with `./build.sh` (needs Go and `zip`).
+
+- **Windows:** unzip it, then double-click `Start demo.cmd` and choose Yes. The administrator rights let ZeroWait stop and start the print service.
+- **Mac:** unzip it in Downloads, then run this in Terminal:
+  `cd ~/Downloads/ZeroWait-Mac && xattr -dr com.apple.quarantine . && ./zerowait --demo`
+
+The build is not signed yet, so both systems show a warning the first time. The `READ ME FIRST.txt` in each zip says what to choose.
+
+### A five-minute demo
+
+| Show | Do this | What happens |
+| --- | --- | --- |
+| Live data | Open the Home screen next to Task Manager or Activity Monitor | CPU, memory, disk and network match |
+| A stopped service | Demo controls: **Stop the print service** (Windows) or **Stop a service** (Mac) | ZeroWait notices within about 5 seconds and starts it |
+| A full temp folder | **Fill temp with 300 MB** | The old files are set aside. **Undo** brings them back, **Free the space now** deletes them |
+| A slow computer | **Start a runaway task** | CPU jumps, then ZeroWait finds the task and stops it |
+| Security posture | Protection tab | Antivirus, firewall, encryption, updates and more, read from this computer |
+| Handing over to IT | Search for something odd, then **Ask IT** | A request with the device details already filled in |
+| Proof | Activity tab, then `zerowait verify-log` | Every change is listed, and the log shows if anyone edited it |
+
+The demo faults are real but harmless. They only use things that ZeroWait made or can start again, and they are cleaned up when you close it. **Show sample outage** is the one simulated item, and it is labelled Sample.
+
+## What is real today
+
+| Issue | Windows | macOS |
+| --- | --- | --- |
+| Service stopped | Starts watched services (administrator) | Starts watched launchd jobs |
+| Printer stuck | Starts the spooler, cancels your own stuck jobs | Resumes the queue, cancels your own stuck jobs |
+| Disk full | Moves temp files older than 7 days to quarantine for 3 days | Same |
+| Laptop slow | Shows the busiest app and what to do. It never closes your apps | Same |
+| Wi-Fi and VPN | Tests the connection, clears the DNS cache, renews the address (administrator) | Same |
+| Antivirus | Reads Defender or another registered product, updates Defender's virus list | Reads XProtect |
+| Update needs restart | Finds a pending restart, restarts at the time you pick | Restart at a time you pick, once planned |
+| Software install | Installs with winget | Installs with Homebrew, if the Mac has it |
+| Password, unlock, authenticator | Opens your sign-in provider's page. ZeroWait sees no secrets | Same |
+| OneDrive | Starts it if it stopped | Same |
+| Meeting setup, browser | Checks devices, certificates and the clock | Same |
+| Crashes, disk and battery health | Finds them and offers to tell IT | Same |
+
+When a value cannot be read, the app says so. It never fills in a made-up one.
+
+## Connect a ticket tool
+
+Requests stay on the computer until a tool is connected. Put `config.json` in the ZeroWait folder (`%LOCALAPPDATA%\ZeroWait` or `~/Library/Application Support/ZeroWait`):
+
+```json
+{
+  "connector": { "type": "servicenow", "url": "https://yourcompany.service-now.com" },
+  "password_url": "https://aka.ms/sspr",
+  "watch_services": ["Spooler", "Audiosrv"],
+  "check_sites": ["https://intranet.example.com"],
+  "disabled_fixes": [],
+  "observe": false
+}
+```
+
+- `servicenow` needs `ZEROWAIT_SERVICENOW_TOKEN`, or `ZEROWAIT_SERVICENOW_USER` and `ZEROWAIT_SERVICENOW_PASSWORD`, as environment variables.
+- `webhook` posts JSON to any address, signed with `ZEROWAIT_WEBHOOK_SECRET`. Use it for tools such as Power Automate.
+- `observe: true` looks but never changes anything. `disabled_fixes` switches off single fixes.
+
+The ServiceNow and webhook connectors were tested against stand-in servers, not against a live ServiceNow. A new tool needs four short methods: see `Connector` in `internal/agent/tickets.go`.
+
+## Safety
+
+- It deletes nothing straight away. Old temp files wait in quarantine for 3 days.
+- It cannot leave the temp folder, follows no links, and skips files in use.
+- It never closes your apps, never changes security settings, and never restarts unless you picked the time. A missed restart is dropped.
+- An automatic fix runs at most 3 times an hour (20 in demo mode) and pauses for 15 minutes after a failure.
+- The window is served only to this computer, and only to the browser that ZeroWait opened.
+
+## Not in this build
+
+- Code signing, an installer, and deployment through Intune or Jamf
+- A background service with a separate user window. This build is one program with the rights of whoever starts it. A company rollout needs the split in the [specification](../docs/SPEC.md), because the settings folder belongs to the user.
+- The cloud console, telemetry and the 44% measurement
+- Password expiry on Mac and for Entra ID accounts, which needs your identity provider
+- Fixes for Outlook and Teams, mapped drives, slow boot and drivers. These become requests for IT.
+
+## Develop and test
+
+```
+go test ./...                                   # unit tests
+go build -o zerowait . && ./zerowait --demo      # run it
+node tests/e2e.js ./zerowait chromium shots      # the whole demo in a real browser (needs Playwright)
+```
+
+GitHub Actions runs all of this on Windows and macOS machines in Chrome, Firefox and WebKit. Linux works for development only.
